@@ -1,0 +1,75 @@
+{
+  "projectId": "lazarus_anime_test",
+  "name": "Lazarus Anime Test",
+  "goal": "LASAR`S anime drone test",
+  "next": "Review 3D Previs and confirm flight path",
+  "blockers": [],
+  "scenes": [],
+  "shots": [],
+  "generations": [],
+  "stages": {
+    "1": "done",
+    "2": "active",
+    "3": "unknown",
+    "4": "unknown",
+    "5": "unknown"
+  },
+  "history": [
+    {
+      "at": "2026-12-28T13:29:25.361Z",
+      "source": "user",
+      "note": "Test project with approved anime drone only",
+      "changes": {
+        "name": "Lazarus Anime Test",
+        "goal": "Anime drone test",
+        "stages": {
+          "1": "active"
+        },
+        "next": "Define first scene and format"
+      }
+    },
+    {
+      "at": "2026-12-28T13:29:30.508Z",
+      "source": "studio",
+      "note": "Lazarus LS - 90s cel frame v2 copied and verified",
+      "changes": {
+        "projectId": "lazarus_anime_test",
+        "createdAt": "2026-12-28T13:29:14.242019"
+      }
+    },
+    {
+      "at": "2026-12-28T13:31:38.697Z",
+      "source": "studio",
+      "note": "Battlefield flyover above burning tank. Drone linked. 16:9.",
+      "changes": {
+        "stages": {
+          "1": "done",
+          "2": "active"
+        },
+        "next": "Define battlefield and tank appearance"
+      }
+    },
+    {
+      "at": "2026-12-28T13:32:30.496Z",
+      "source": "user",
+      "note": "Correct drone name LASAR`S",
+      "changes": {
+        "goal": "LASAR`S anime drone test"
+      }
+    },
+    {
+      "at": "2026-12-28T13:35:21.796Z",
+      "source": "studio",
+      "note": "3D Previs 8s side to rear tracking, half orbit and climb. Verified previews at 0,2,4,6s. previs_1798464913.mp4",
+      "changes": {
+        "next": "Review 3D Previs and confirm flight path"
+      }
+    }
+  ],
+  "revision": 5,
+  "verifiedAt": null,
+  "stage": 2,
+  "updatedAt": "2026-12-28T13:35:21.796Z",
+  "key": "draft-ace6f351-befc-49c9-88de-9e855f48d395",
+  "createdAt": "2026-12-28T13:29:14.242019"
+}
