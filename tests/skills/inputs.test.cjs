@@ -2,20 +2,18 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const test = require('node:test');
 const { startFakeStudio } = require('./helpers/fake-studio.cjs');
+const { localStudio, saveFilm } = require('./helpers/film.cjs');
 
 const studio = path.join(__dirname, '../../.agents/skills/aimovie-cli/scripts/studio.cjs');
 const project = { id: 'forest', name: 'Forest', created_at: '2026-12-28T12:00:00Z' };
 
 async function fixture(t) {
-  const fake = await startFakeStudio({
-    drivers: { image: [
-      { driver_id: 'qwen_image_edit', category: 'local', max_reference_images: 3 },
-      { driver_id: 'flux2_kontext', category: 'local', max_reference_images: 5 },
-    ], video: [{ driver_id: 'ltx_video_2_3', category: 'local' }] },
-    comfyConfig: { url: 'http://127.0.0.1:8188' },
-  });
+  const image = localStudio.drivers.image.map((driver) =>
+    driver.driver_id === 'flux2_kontext' ? { ...driver, max_reference_images: 5 } : driver);
+  const fake = await startFakeStudio({ ...localStudio, drivers: { ...localStudio.drivers, image } });
   t.after(() => fake.stop());
   fake.projects.set(project.id, project);
+  await saveFilm(fake, {});
   const run = (args, payload, extra = []) => fake.run(studio, [...args, '--json', JSON.stringify(payload), ...extra]);
   return { fake, run };
 }
@@ -74,16 +72,6 @@ test('a continuation reselects the approved visual source before sending the new
   assert.equal(fake.count('generate_shot_video_api_shots_video_post'), 1);
 });
 
-test('a colliding Cyrillic name is refused without calling create_project', async (t) => {
-  const { fake, run } = await fixture(t);
-  fake.projects.set('untitled', { ...project, id: 'untitled', name: 'Ліс' });
-  const result = await run(['call', 'create_project'], { body: { name: 'Річка' } });
-  const details = refused(result, 'project.identity_conflict');
-  assert.deepEqual({ project_id: details.project_id, existing_name: details.existing_name },
-    { project_id: 'untitled', existing_name: 'Ліс' });
-  assert.equal(fake.count('create_project_api_projects__post'), 0);
-});
-
 const { localFilm, step, stepId } = require('./helpers/film.cjs');
 
 test('selecting another source take reopens the finished continuation', async (t) => {
@@ -108,23 +96,6 @@ test('selecting another source take reopens the finished continuation', async (t
   await film.ok(['confirm'], { steps: [made.step.id] });
   const changed = await film.ok(['call', 'select_video_take'], { query: { shot_id: 'prior', take_id: 'two' } }, ['--step', 'none']);
   assert.deepEqual(changed.recheck, [made.step.id]);
-});
-
-test('a new film with the name of a saved one is created and returned with the identity question', async (t) => {
-  const film = await localFilm(t, { steps: [step(1, 'scene_saved')] });
-  film.fake.projects.delete('forest');
-  const before = await film.read();
-  const created = await film.ok(['call', 'create_project'], { project_id: undefined, body: { name: 'Forest' } });
-  assert.equal(created.outcome, 'done');
-  assert.equal(created.result.id, 'forest');
-  assert.equal(created.identity.code, 'project.identity_mismatch');
-  assert.deepEqual(created.identity.candidates.map(({ key }) => key), [film.key]);
-  assert.equal(created.identity.project.projectId, 'forest');
-  assert.equal(created.key, null);
-  assert.deepEqual(await film.read(), before);
-  const { projectId, createdAt, name } = created.identity.project;
-  film.write('other-film', { projectId, createdAt, name, revision: 0, otherKey: film.key, words: 'This is a new film' });
-  assert.equal((await film.ok(['call', 'create_scene'], { body: { name: 'Lake' } })).outcome, 'done');
 });
 
 test('a film without a stable creation date works after the director links it', async (t) => {
@@ -283,9 +254,10 @@ function undated(film) {
 }
 
 test('a film without a creation date and without a journal starts after the director names it', async (t) => {
-  const film = await localFilm(t);
+  const film = await localFilm(t, { journal: null });
   undated(film);
-  const change = [['call', 'create_scene'], { body: { name: 'Lake' } }];
+  film.fake.scenes.set('forest', new Map([['lake', { id: 'lake', name: 'Lake' }]]));
+  const change = [['call', 'update_scene'], { path: { scene_id: 'lake' }, body: { description: 'Calm' } }];
   const question = await film.fails('project.identity_uncertain', ...change);
   assert.deepEqual([question.candidates, question.project.createdAt], [[], null]);
   const { projectId, createdAt, name } = question.project;
@@ -301,7 +273,8 @@ test('a film without a creation date can be told apart from a saved film', async
   const film = await localFilm(t, { steps: [step(1, 'scene_saved')] });
   undated(film);
   const before = await film.read();
-  const change = [['call', 'create_scene'], { body: { name: 'Lake' } }];
+  film.fake.scenes.set('forest', new Map([['lake', { id: 'lake', name: 'Lake' }]]));
+  const change = [['call', 'update_scene'], { path: { scene_id: 'lake' }, body: { description: 'Calm' } }];
   const { project, candidates } = await film.fails('project.identity_uncertain', ...change);
   assert.deepEqual(candidates.map(({ key }) => key), [film.key]);
   const answer = film.write('other-film', { projectId: project.projectId, createdAt: null, name: project.name,
@@ -312,7 +285,7 @@ test('a film without a creation date can be told apart from a saved film', async
 });
 
 test('consent can be the first record of a film without a creation date', async (t) => {
-  const film = await localFilm(t);
+  const film = await localFilm(t, { journal: null });
   undated(film);
   const items = [{ object: { type: 'shot', id: 'opening' }, loses: [], agreed: 1 }];
   const given = film.write('consent', { projectId: 'forest', createdAt: null, name: 'Forest', revision: 0,

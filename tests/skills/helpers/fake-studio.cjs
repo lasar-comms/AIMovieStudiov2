@@ -35,7 +35,29 @@ function findOrFail(map, key) {
   return map.get(key);
 }
 
-async function startFakeStudio({ drivers = {}, comfyConfig = {}, now = () => new Date() } = {}) {
+// An engine that only says that it runs and which files its loaders see. Generation goes through the fake studio.
+async function startEngine(engine) {
+  const server = createServer((request, response) => {
+    const [, endpoint, name] = decodeURIComponent(request.url).split('/');
+    const found = endpoint === 'object_info' && engine.nodes[name];
+    const allowed = !engine.token || request.headers.authorization === 'Bearer ' + engine.token;
+    engine.tokens.push(request.headers.authorization ?? null);
+    response.statusCode = !engine.running ? 503 : allowed ? 200 : 401;
+    response.setHeader('Content-Type', 'application/json');
+    response.end(JSON.stringify(!allowed ? {} : endpoint === 'system_stats' ? { system: { comfyui_version: 'test' }, devices: [] }
+      : found ? { [name]: found } : {}));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  return server;
+}
+
+// With `engine: true` the studio also gets a generation engine on this computer. A host name instead of true is the
+// name by which the studio knows this computer.
+async function startFakeStudio({ drivers = {}, comfyConfig = {}, engine: withEngine = false, now = () => new Date() } = {}) {
+  const engine = { running: true, nodes: {}, tokens: [] };
+  const engineServer = withEngine ? await startEngine(engine) : null;
+  if (engineServer) comfyConfig = { url: `http://${withEngine === true ? '127.0.0.1' : withEngine}:${engineServer.address().port}`, ...comfyConfig };
   const progressDir = await mkdtemp(join(tmpdir(), 'aimovie-fake-'));
   const projects = new Map();
   const scenes = new Map();
@@ -57,6 +79,8 @@ async function startFakeStudio({ drivers = {}, comfyConfig = {}, now = () => new
   function resource(type, map, request) {
     const { method, params, query, body } = request;
     const projectId = params.project_id ?? body?.project_id ?? query.project_id;
+    // Like the studio, even a read makes the folder of a project that does not exist.
+    if (!projects.has(projectId)) projects.set(projectId, { id: projectId, name: projectId });
     const collection = rows(map, projectId);
     const id = params[type + '_id'];
     switch (method) {
@@ -64,7 +88,7 @@ async function startFakeStudio({ drivers = {}, comfyConfig = {}, now = () => new
         if (id) return findOrFail(collection, id);
         return [...collection.values()].filter((item) => !query.scene_id || item.scene_id === query.scene_id);
       case 'POST': {
-        const item = { ...body, id: randomUUID(), project_id: projectId };
+        const item = { ...body, id: randomUUID(), project_id: projectId, created_at: studioDate() };
         if (type === 'shot') {
           item.video_takes = [];
           item.status = 'draft';
@@ -84,10 +108,12 @@ async function startFakeStudio({ drivers = {}, comfyConfig = {}, now = () => new
     }
   }
 
+  // A folder without a project file has no date of its own, so the studio gives another one each time.
+  let undated = 0;
   function projectView(project) {
     return {
       ...project,
-      created_at: project.created_at ?? now().toISOString(),
+      created_at: project.created_at ?? new Date(now().getTime() + (undated += 1)).toISOString(),
       asset_count: rows(assets, project.id).size,
       shot_count: rows(shots, project.id).size,
     };
@@ -177,8 +203,15 @@ async function startFakeStudio({ drivers = {}, comfyConfig = {}, now = () => new
     if (operationId.startsWith('root_')) return { status: 'ok' };
     if (operationId.startsWith('list_projects_')) return [...projects.values()].map(projectView);
     if (operationId.startsWith('create_project_')) {
-      const id = body.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      if (projects.has(id)) throw Object.assign(new Error('Project already exists'), { status: 409 });
+      // Like the studio: only the same name is refused, and other names that shorten to a taken ID get a number.
+      const base = body.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'untitled';
+      let id = base;
+      for (let number = 2; projects.has(id); number += 1) {
+        if (projects.get(id).name.trim().toLowerCase() === body.name.trim().toLowerCase()) {
+          throw Object.assign(new Error('Project already exists'), { status: 409 });
+        }
+        id = `${base}_${number}`;
+      }
       const project = { ...body, id, created_at: now().toISOString() };
       projects.set(id, project);
       return projectView(project);
@@ -192,10 +225,20 @@ async function startFakeStudio({ drivers = {}, comfyConfig = {}, now = () => new
       return { status: 'deleted', project_id: id };
     }
     if (operationId.startsWith('save_generated_image_')) return saveGenerated(body);
+    if (/^(upload_image|save_image_from_url)_/.test(operationId)) {
+      const image_url = `/assets/${query.project_id ?? 'forest'}/images/saved.png`;
+      media.set(image_url, Buffer.from('saved'));
+      return { image_url };
+    }
     const files = fileLists[operationId.split('_api_')[0]];
     if (files) {
       const projectId = params.project_id ?? query.project_id;
       return { project_id: projectId, [files[0]]: listFiles(projectId, files[1], files[2]) };
+    }
+    if (operationId.startsWith('add_reference_asset_')) {
+      const scene = findOrFail(rows(scenes, params.project_id), params.scene_id);
+      scene.reference_assets = [...(scene.reference_assets ?? []).filter(({ asset_id: id }) => id !== body.asset_id), body];
+      return scene;
     }
     if (operationId.startsWith('sync_recipe_to_shots_')) {
       const { reference_assets: references = [] } = findOrFail(rows(scenes, params.project_id), params.scene_id);
@@ -209,6 +252,7 @@ async function startFakeStudio({ drivers = {}, comfyConfig = {}, now = () => new
       shots.set(params.project_id, new Map(ordered.map((id) => [id, collection.get(id)])));
       return { status: 'ok', count: ordered.length };
     }
+    if (operationId.startsWith('get_previs_scene_')) return { project_id: params.project_id, scene: null };
     if (operationId.startsWith('get_timeline_')) {
       return timelines.get(params.project_id) ?? {
         projectId: params.project_id, fps: 24,
@@ -274,12 +318,15 @@ async function startFakeStudio({ drivers = {}, comfyConfig = {}, now = () => new
       const request = {
         method, path, operationId: route?.operationId ?? null,
         params: route?.params ?? {}, query: Object.fromEntries(url.searchParams),
+        client: incoming.headers['x-aimovie-client'], contentType: incoming.headers['content-type'],
         ...(route?.statusModel ? { statusModel: route.statusModel } : {}),
       };
       requests.push(request);
-      if (!route && (method === 'GET' || method === 'HEAD') && media.has(path)) {
-        response.setHeader('ETag', etag(media.get(path)));
-        response.end(method === 'HEAD' ? undefined : media.get(path));
+      // Like the studio, an address names the file as it is on disk.
+      const content = !route && (method === 'GET' || method === 'HEAD') && (media.get(path) ?? media.get(decodeURIComponent(path)));
+      if (content) {
+        response.setHeader('ETag', etag(content));
+        response.end(method === 'HEAD' ? undefined : content);
         return;
       }
       if (!route) throw Object.assign(new Error('Not found'), { status: 404 });
@@ -313,7 +360,7 @@ async function startFakeStudio({ drivers = {}, comfyConfig = {}, now = () => new
   }
   const url = `http://127.0.0.1:${server.address().port}`;
   return {
-    url, progressDir, requests, projects, scenes, shots, assets, timelines, media, extraction, finishCaptions,
+    url, progressDir, requests, projects, scenes, shots, assets, timelines, media, extraction, finishCaptions, engine,
     count: (operationId) => requests.filter((request) => request.operationId === operationId).length,
     restart: () => jobs.clear(),
     respond: (operationId, responder) => responses.set(operationId, responder),
@@ -336,6 +383,8 @@ async function startFakeStudio({ drivers = {}, comfyConfig = {}, now = () => new
         stopPromise = new Promise((resolve, reject) => {
           server.close((error) => error ? reject(error) : resolve());
           server.closeAllConnections();
+          engineServer?.close();
+          engineServer?.closeAllConnections();
         }).finally(() => rm(progressDir, { recursive: true, force: true }));
       }
       return stopPromise;

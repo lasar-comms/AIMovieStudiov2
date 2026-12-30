@@ -1,9 +1,10 @@
 const assert = require('node:assert/strict');
-const { mkdir, writeFile } = require('node:fs/promises');
+const { writeFile } = require('node:fs/promises');
 const path = require('node:path');
 const test = require('node:test');
 const { startFakeStudio } = require('./helpers/fake-studio.cjs');
-const { legacyJournal, planStep, projectKey } = require('./helpers/journals.cjs');
+const { saveFilm, workingRecord } = require('./helpers/film.cjs');
+const { planStep, projectKey } = require('./helpers/journals.cjs');
 const { buildFingerprint } = require('../../.agents/skills/aimovie-guide/scripts/journal.cjs');
 
 const studio = path.join(__dirname, '../../.agents/skills/aimovie-cli/scripts/studio.cjs');
@@ -21,13 +22,8 @@ async function fixture(t, journal) {
   t.after(() => fake.stop());
   fake.projects.set(project.id, project);
   fake.shots.set(project.id, new Map([[original.id, { ...original }]]));
-  if (journal) {
-    const folder = path.join(fake.progressDir, key);
-    await mkdir(folder);
-    await writeFile(path.join(folder, 'forest.json'), JSON.stringify(legacyJournal({
-      key, name: project.name, projectId: project.id, createdAt: project.created_at, ...journal,
-    })));
-  }
+  await writeFile(path.join(fake.progressDir, 'setup.json'), JSON.stringify(workingRecord()));
+  if (journal) await saveFilm(fake, { name: project.name, ...journal });
   return {
     fake,
     call: async (name, args, flags = []) => {
@@ -132,7 +128,7 @@ test('scene references and uploaded sound can complete their matching steps', as
   assert.equal(recorded[1].links.path, audioPath);
 });
 
-const { localFilm, step, stepId } = require('./helpers/film.cjs');
+const { localFilm, readyScene, step, stepId } = require('./helpers/film.cjs');
 
 function filmShot(film, extra = {}) {
   const shot = { id: 'opening', project_id: 'forest', scene_id: 'scene', name: 'Opening', video_takes: [], ...extra };
@@ -159,6 +155,14 @@ for (const withPlan of [false, true]) {
       return asset;
     });
     const uploaded = await film.ok(['call', 'upload_asset'], { form: { file, asset_type: 'prop', name: 'Lamp' } });
+    if (withPlan) {
+      assert.equal(uploaded.step, null, 'stored material must not close a proposed plan unit');
+      const refused = await film.fails('plan.approval_needed', ['call', 'update_shot'],
+        { path: { shot_id: 'opening' }, body: { frame_image_path: picture } }, ['--step', stepId(2)]);
+      assert.equal(refused.stepId, stepId(2));
+      assert.equal((await film.read()).draftPlan.steps[1].status, 'todo');
+      return;
+    }
     assert.deepEqual([uploaded.step?.id, uploaded.step?.status], [step(1, 'x').id, 'done']);
     assert.equal(uploaded.outsidePlan, withPlan);
     const framed = await film.ok(['call', 'update_shot'], { path: { shot_id: 'opening' }, body: { frame_image_path: picture } });
@@ -299,6 +303,7 @@ const states = async (film) => (await film.read()).plan.steps.map(({ status }) =
 test('clips added one by one complete their own steps and reopen no other', async (t) => {
   const film = await localFilm(t, { steps: ['a', 'b', 'c'].map((shotId, index) =>
     step(index + 1, 'clips_in_edit', { links: { shotId } })) });
+  readyScene(film.fake);
   film.fake.shots.set('forest', new Map(['a', 'b', 'c', 'x'].map((id) => [id, { id, video_takes: [] }])));
   const clips = [];
   for (const [index, shotId] of ['a', 'b', 'c'].entries()) {
@@ -316,6 +321,7 @@ test('clips added one by one complete their own steps and reopen no other', asyn
 test('a changed clip reopens only its own step', async (t) => {
   const film = await localFilm(t, { steps: ['a', 'b'].map((shotId, index) =>
     step(index + 1, 'clips_in_edit', { links: { shotId } })) });
+  readyScene(film.fake);
   film.fake.shots.set('forest', new Map(['a', 'b'].map((id) => [id, { id, video_takes: [] }])));
   await film.ok(['call', 'save_timeline'], editOf(clip('1', 'a', 0)));
   await film.ok(['call', 'save_timeline'], editOf(clip('1', 'a', 0), clip('2', 'b', 2)));
