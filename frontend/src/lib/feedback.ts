@@ -25,10 +25,18 @@ export interface ConfirmOptions {
   body?: string;
   confirmLabel: string;
   danger?: boolean;
+  /** An extra choice, off until the user turns it on. */
+  checkbox?: { label: string; detail?: string };
+}
+
+interface ConfirmAnswer {
+  ok: boolean;
+  checked: boolean;
 }
 
 interface PendingConfirm extends ConfirmOptions {
-  resolve: (ok: boolean) => void;
+  id: number;
+  resolve: (answer: ConfirmAnswer) => void;
 }
 
 interface FeedbackState {
@@ -71,14 +79,19 @@ export const toast = {
   },
 };
 
-/** Promise-based replacement for window.confirm(). */
-export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
-  useFeedbackStore.getState().confirm?.resolve(false);
-  return new Promise((resolve) => useFeedbackStore.setState({ confirm: { ...options, resolve } }));
+/** A confirmation that also reports whether its checkbox was on. */
+export function confirmWithCheckbox(options: ConfirmOptions): Promise<ConfirmAnswer> {
+  useFeedbackStore.getState().confirm?.resolve({ ok: false, checked: false });
+  return new Promise((resolve) => useFeedbackStore.setState({ confirm: { ...options, id: nextId++, resolve } }));
 }
 
-export function settleConfirm(ok: boolean) {
+/** Promise-based replacement for window.confirm(). */
+export async function confirmDialog(options: ConfirmOptions): Promise<boolean> {
+  return (await confirmWithCheckbox(options)).ok;
+}
+
+export function settleConfirm(ok: boolean, checked = false) {
   const pending = useFeedbackStore.getState().confirm;
   useFeedbackStore.setState({ confirm: null });
-  pending?.resolve(ok);
+  pending?.resolve({ ok, checked: ok && checked });
 }

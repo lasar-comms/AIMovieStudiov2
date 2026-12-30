@@ -261,6 +261,8 @@ This feature changes earlier accepted decisions:
 **When** the agent next looks at the film
 **Then** the film folder with its journal and working files is still there, the agent says that the scenes and media are gone, and removes nothing from the film folder without consent; the film returns to the project step, and the agent offers to create a new project linked to the same journal and film folder, with the plan kept and the lost results shown as missing
 
+The studio window that deletes a project says when an agent keeps files for it and offers to delete them too. The choice is off by default. With it, the journal and the film folder of exactly this project are deleted together with the project; without it, they stay as described above.
+
 ### AC-23 (US-10) — domain invariant, nothing in the repository
 
 **Given** the agent is about to save something for a film

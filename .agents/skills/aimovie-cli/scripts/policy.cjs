@@ -4,7 +4,7 @@ const { isIP } = require('node:net');
 const { isDeepStrictEqual } = require('node:util');
 
 const groups = {
-  read: `health_check root list_projects get_project list_videos list_images list_assets get_asset
+  read: `health_check root list_projects get_project get_agent_files list_videos list_images list_assets get_asset
     get_waveform get_video_thumbnails list_scenes get_scene list_shots get_shot get_all_drivers
     get_image_drivers get_video_drivers get_audio_drivers list_loras list_models list_audio_files
     list_audio_references list_foley_videos get_timeline list_renders get_api_keys get_comfy_config

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { dismissToast, settleConfirm, useFeedbackStore, type ConfirmOptions } from "@/lib/feedback";
 import { useDialog } from "@/lib/useDialog";
@@ -10,7 +11,8 @@ const toastStyle = {
   info: { icon: Info, color: "text-studio-accentHover", border: "border-studio-accent/40" },
 };
 
-function ConfirmModal({ title, body, confirmLabel, danger }: ConfirmOptions) {
+function ConfirmModal({ title, body, confirmLabel, danger, checkbox }: ConfirmOptions) {
+  const [checked, setChecked] = useState(false);
   const ref = useDialog<HTMLDivElement>(() => settleConfirm(false));
   return (
     <div
@@ -29,6 +31,20 @@ function ConfirmModal({ title, body, confirmLabel, danger }: ConfirmOptions) {
       >
         <h2 id="confirm-title" className="text-sm font-semibold break-words">{title}</h2>
         {body && <p id="confirm-body" className="mt-2 text-xs leading-relaxed text-studio-muted break-words">{body}</p>}
+        {checkbox && (
+          <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-lg border border-studio-border bg-studio-bg p-3">
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={(e) => setChecked(e.target.checked)}
+              className="mt-0.5 shrink-0 accent-studio-accent"
+            />
+            <span className="min-w-0 break-words">
+              <span className="block text-xs font-medium">{checkbox.label}</span>
+              {checkbox.detail && <span className="mt-1 block text-xs leading-relaxed text-studio-muted">{checkbox.detail}</span>}
+            </span>
+          </label>
+        )}
         <div className="mt-5 flex justify-end gap-2">
           <button
             data-autofocus
@@ -38,7 +54,7 @@ function ConfirmModal({ title, body, confirmLabel, danger }: ConfirmOptions) {
             Cancel
           </button>
           <button
-            onClick={() => settleConfirm(true)}
+            onClick={() => settleConfirm(true, checked)}
             className={`rounded-lg px-3 py-2 text-xs font-medium text-white ${
               danger ? "bg-red-600 hover:bg-red-500" : "bg-studio-accent hover:bg-studio-accentDim"
             }`}
@@ -57,7 +73,7 @@ export function FeedbackHost() {
 
   return (
     <>
-      {confirm && <ConfirmModal {...confirm} />}
+      {confirm && <ConfirmModal key={confirm.id} {...confirm} />}
       <div
         aria-live="polite"
         className="pointer-events-none fixed bottom-4 right-4 z-[100] flex w-[min(380px,calc(100vw-2rem))] flex-col gap-2"

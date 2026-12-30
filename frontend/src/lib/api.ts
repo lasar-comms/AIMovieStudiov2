@@ -1404,8 +1404,19 @@ export async function getProject(projectId: string): Promise<ProjectResponse> {
   return resp.json();
 }
 
-export async function deleteProject(projectId: string): Promise<void> {
-  await apiFetch(`${API_BASE}/projects/${projectId}`, { method: "DELETE" });
+/** How many files an AI agent keeps for the project outside its folder. */
+export async function countAgentFiles(projectId: string): Promise<number> {
+  const resp = await apiFetch(`${API_BASE}/projects/${projectId}/agent-files`);
+  return (await resp.json()).file_count;
+}
+
+export async function deleteProject(
+  projectId: string,
+  deleteAgentFiles = false,
+): Promise<{ agent_files_deleted?: boolean }> {
+  const query = deleteAgentFiles ? "?delete_agent_files=true" : "";
+  const resp = await apiFetch(`${API_BASE}/projects/${projectId}${query}`, { method: "DELETE" });
+  return resp.json();
 }
 
 // Utility

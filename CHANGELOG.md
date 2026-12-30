@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+#### Deleting an AI Agent's Files with a Project
+- **Optional cleanup in the delete dialog** — When an AI agent keeps a journal or working files for a project, the dialog offers to delete them too. The choice is off by default, and projects without such files see the same dialog as before. Under Docker the backend cannot see these files, so the choice does not appear.
+
 #### Recipe-to-Storyboard Reference Pipeline
 - **Ordered reference selection** — `_shot_reference_paths()` in `routes_shots.py` builds the reference image list sent to the storyboard model in a deterministic order: establishing frame first (if present), then recipe assets (locations prioritized), then explicitly linked reference images, then continuity frames from the previous shot while reference capacity remains. Used by both shot frame generation and variations so every surface gets the same references.
 - **Current asset-image resolution** — Recipe assets resolve to the asset's current `primary_image` (falling back to the shot asset's `image_path`), so regenerating an asset's portrait updates every subsequent storyboard generation automatically.
