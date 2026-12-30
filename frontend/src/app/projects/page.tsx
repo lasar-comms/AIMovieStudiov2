@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Film, Plus, Trash2, ArrowRight, FolderOpen, Clock, Loader2 } from "lucide-react";
-import { listProjects, createProject, deleteProject, type ProjectResponse } from "@/lib/api";
+import { listProjects, countAgentFiles, createProject, deleteProject, type ProjectResponse } from "@/lib/api";
 import { useAuth } from "@/lib/useAuth";
 import { UserMenu } from "@/components/UserMenu";
-import { confirmDialog, errorText, toast } from "@/lib/feedback";
+import { confirmWithCheckbox, errorText, toast } from "@/lib/feedback";
 
 // Backend returns `id` but we use `project_id` in the frontend for consistency
 interface ProjectItem {
@@ -78,12 +78,27 @@ export default function ProjectsPage() {
   };
 
   const handleDelete = async (projectId: string, name: string) => {
-    if (!(await confirmDialog({ title: `Delete “${name}”?`, body: "All its scenes, shots, images, video and audio are deleted. This can’t be undone.", confirmLabel: "Delete Project", danger: true }))) return;
-    setDeletingId(projectId);
     try {
-      await deleteProject(projectId);
+      const agentFiles = await countAgentFiles(projectId);
+      const { ok, checked } = await confirmWithCheckbox({
+        title: `Delete “${name}”?`,
+        body: "All its scenes, shots, images, video and audio are deleted. This can’t be undone.",
+        confirmLabel: "Delete Project",
+        danger: true,
+        checkbox: agentFiles > 0 ? {
+          label: `Also delete the AI agent’s files (${agentFiles})`,
+          detail: "The film plan, your decisions, the work history and working files. If you keep them, the agent can use them to start the film again.",
+        } : undefined,
+      });
+      if (!ok) return;
+      setDeletingId(projectId);
+      const result = await deleteProject(projectId, checked);
       setProjects((prev) => prev.filter((p) => p.id !== projectId));
-      toast.success(`Deleted “${name}”`);
+      if (result.agent_files_deleted === false) {
+        toast.error(`Deleted “${name}”, but some of the AI agent’s files are still on the disk`);
+      } else {
+        toast.success(`Deleted “${name}”`);
+      }
     } catch (err) {
       toast.error(`Couldn’t delete “${name}”`, err);
     } finally {

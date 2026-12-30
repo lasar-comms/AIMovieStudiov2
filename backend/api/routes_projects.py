@@ -11,8 +11,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import List
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
+
+from core import agent_files
 
 router = APIRouter()
 
@@ -172,15 +174,46 @@ async def create_project(body: ProjectCreate):
 
 
 @router.delete("/{project_id}")
-async def delete_project(project_id: str):
+async def delete_project(
+    project_id: str,
+    # Only the studio's window offers this. An agent removes its files with its own command and consent.
+    delete_agent_files: bool = Query(False, include_in_schema=False),
+):
     """Delete a project and all its data."""
     project_dir = _project_dir(project_id)
     if not project_dir.exists():
         raise HTTPException(status_code=404, detail="Project not found")
 
     import shutil
-    shutil.rmtree(project_dir)
-    return {"status": "deleted", "project_id": project_id}
+    moved = {}
+    if delete_agent_files:
+        created_at = _read_project_meta(project_dir).get("created_at")
+        try:
+            moved = agent_files.set_aside(agent_files.find_agent_files(project_id, created_at))
+        except OSError as error:
+            raise HTTPException(
+                status_code=500, detail="The AI agent’s files could not be deleted, so the project was kept.",
+            ) from error
+    try:
+        shutil.rmtree(project_dir)
+    except OSError:
+        agent_files.put_back(moved)
+        raise
+    result = {"status": "deleted", "project_id": project_id}
+    if delete_agent_files:
+        result["agent_files_deleted"] = agent_files.erase(moved)
+    return result
+
+
+@router.get("/{project_id}/agent-files")
+async def get_agent_files(project_id: str):
+    """Count the journal and working files that an AI agent keeps for a project."""
+    project_dir = _project_dir(project_id)
+    if not project_dir.exists():
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    created_at = _read_project_meta(project_dir).get("created_at")
+    return {"file_count": agent_files.count_files(agent_files.find_agent_files(project_id, created_at))}
 
 
 @router.get("/{project_id}", response_model=ProjectResponse)

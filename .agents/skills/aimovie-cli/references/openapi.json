@@ -92,6 +92,27 @@
         ]
       }
     },
+    "/api/projects/{project_id}/agent-files": {
+      "get": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Get Agent Files",
+        "description": "Count the journal and working files that an AI agent keeps for a project.",
+        "operationId": "get_agent_files_api_projects__project_id__agent_files_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ]
+      }
+    },
     "/api/assets/videos/upload": {
       "post": {
         "tags": [
