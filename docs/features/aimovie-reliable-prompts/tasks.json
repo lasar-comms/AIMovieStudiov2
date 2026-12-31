@@ -302,7 +302,7 @@
         "backend/tests/test_generic_prompt_admission.py"
       ],
       "file": "docs/features/aimovie-reliable-prompts/tasks/admit-generic-generation.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T14",

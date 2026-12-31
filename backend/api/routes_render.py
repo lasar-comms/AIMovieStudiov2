@@ -5,13 +5,17 @@ Handles image-to-video, text-to-video, and video-to-video generation
 through the driver system.
 """
 
-from fastapi import APIRouter, HTTPException
+from pathlib import Path
 from typing import Optional
+
+from fastapi import APIRouter, HTTPException
 
 from core.drivers import get_video_driver
 from core.drivers.base import VideoGenerationRequest
+from core.logic.generation_preparation import film_context, model_request, prepare_generation
 
 router = APIRouter()
+VAULT_DIR = Path(__file__).resolve().parent.parent / "assets"
 
 
 @router.post("/video")
@@ -24,13 +28,17 @@ async def render_video(
     first_frame_path: Optional[str] = None,
     last_frame_path: Optional[str] = None,
     reference_video_path: Optional[str] = None,
+    project_id: Optional[str] = None,
+    look_source_project_id: Optional[str] = None,
 ):
-    """Submit a video generation job."""
+    """Submit a video generation job. With a project, its approved look is added."""
     driver = get_video_driver(model_id)
     if not driver:
         raise HTTPException(status_code=400, detail=f"Unknown video model: {model_id}")
 
-    req = VideoGenerationRequest(
+    film = await film_context(VAULT_DIR, project_id, look_source_project_id)
+    req = model_request(
+        VideoGenerationRequest,
         prompt=prompt,
         negative_prompt=negative_prompt,
         duration_seconds=duration_seconds,
@@ -39,7 +47,7 @@ async def render_video(
         last_frame_path=last_frame_path,
         reference_video_path=reference_video_path,
     )
-    response = await driver.generate(req)
+    response = await (await prepare_generation(driver, req, film)).submit()
     return response.model_dump()
 
 
