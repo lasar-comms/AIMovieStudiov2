@@ -104,7 +104,7 @@ No DB changes.
 
 > **Given** a new or existing film has no approved look and its current stage already permits generation
 > **When** the Director generates or regenerates a frame or clip
-> **Then** generation can proceed without an added look or manual conversion. If the model is local, all generation instructions are still in English.
+> **Then** generation can proceed without an added look. If the model is local, all generation instructions must still be in English.
 >
 > — `spec.md §5, AC-08, verbatim` · [Full text](../spec.md)
 
@@ -118,6 +118,7 @@ No DB changes.
 
 ## Checklist
 
+- [ ] The agent writes the visual text in English, explains it to the Director in their language, and synchronises the English text they approved. The studio adds this text to prompts, and local models accept only English.
 - [ ] Capture exact Director-approved `lookText` and the approval revision in `.agents/skills/aimovie-guide/scripts/progress.cjs`, `.agents/skills/aimovie-guide/scripts/flow.cjs` and `.agents/skills/aimovie-guide/scripts/journal.cjs`. Preserve journal revision and locking behavior. Apply the verified legacy identity exchange once API-02 is resolved.
 - [ ] Use the existing gateway policy boundary in `.agents/skills/aimovie-cli/scripts/studio.cjs` and `.agents/skills/aimovie-cli/scripts/policy.cjs`. Call sync after saving pending, report the settled pending result and confirm only the matching revision under lock. Keep skill instructions in their source folders.
 - [ ] Cover identity reconciliation and sync outcomes in `tests/skills/identity.test.cjs` and `tests/skills/look-approval.test.cjs`.

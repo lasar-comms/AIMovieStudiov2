@@ -106,7 +106,7 @@ Use the same feedback placement for Generate Take, Generate Long Take and Genera
 
 - Keep preparation feedback within the initiating editor and announce the reason through its existing feedback container, with alert semantics. Use existing progress feedback after admission. Preparation refusal creates zero jobs and keeps the requested model. A Director-initiated retry sends current inputs and gets a fresh preparation. A polling failure stays associated with the existing job and may report that the result could still be processing.
 - For an explicit foreign source with unverified access, show “The look source cannot be used.” and ask the Director to use the normal action within the current film. With trusted access, show “Generation uses the current film’s approved look.” The message contains no foreign approval text or identifying details in the unverified branch. Ordinary mentions in shot prose proceed through normal preparation.
-- The Director keeps editing in their own language. Effective look, style precedence, English model instructions and literal text restoration are verified at the model boundary. Existing progress and result views also serve requests that may proceed without an approved look.
+- For a local model the Director writes instructions in English or asks the agent. A refusal names the words to translate. Effective look, style precedence, English model instructions and literal text restoration are verified at the model boundary. Existing progress and result views also serve requests that may proceed without an approved look.
 - Bind progress, errors and results to the original film and shot. A later request uses the film and effective approval in effect for that later request.
 
 ## New components

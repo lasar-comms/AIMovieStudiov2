@@ -62,7 +62,7 @@ The Director starts or repeats clip generation. The studio includes the film's a
 ```mermaid
 flowchart TD
     L1["SCR-02 Storyboard or SCR-03 Clip workspace"]
-    L2{"Can English instructions be prepared?"}
+    L2{"Are all instructions in English?"}
     L3["SCR-02 or SCR-03 Local generation proceeds"]
     L4["SCR-02 or SCR-03 Preparation reason and retry guidance"]
     L1 -->|Describe the shot and request local generation| L2
@@ -71,7 +71,7 @@ flowchart TD
     L2 -->|Preparation fails| L4
 ```
 
-The Director describes a shot in their language and uses the normal frame or clip action. The studio prepares English instructions, including studio-added instructions, and preserves the literal wording of spoken lines, proper names and intended on-screen text. Where the stage permits generation without an approved look, the same language rule applies. If preparation fails, the Director receives the reason and retry guidance on the originating workspace.
+The Director describes a shot to the agent in their language, and the agent requests it with English instructions. In the studio window the Director writes the instructions in English. The studio checks them together with its own additions and preserves the literal wording of spoken lines, proper names and intended on-screen text. Where the stage permits generation without an approved look, the same language rule applies. If preparation fails, the Director receives the reason and retry guidance on the originating workspace.
 
 ### Flow US-04 — Recover from prompt preparation failure
 

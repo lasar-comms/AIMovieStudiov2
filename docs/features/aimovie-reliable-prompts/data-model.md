@@ -119,7 +119,7 @@ Persist the approval as pending before calling the server. A sync acknowledgemen
 | `workflow` | Object | Pin an immutable revision or a validated workflow snapshot, including text slots and any admitted rewrite configuration. When a pinned item cannot be used, stop that dispatch through existing job failure handling. |
 | `instruction_slots` | Object | Final model-facing text, including positive, negative and workflow-specific fields where present. Literal film text and protected model tokens are restored before admission. Individual children hold only the inputs they need. Check effective text against the selected request and driver limits after preparation. |
 
-Preparation can use transient language analysis, protected spans and local adapter state. The job retains effective model text and references needed for dispatch. Generated assets and seeds can bind later through existing job progression. Delayed dispatch and internal retries reuse the frozen bundle. A deliberate regeneration creates a new request. Process-local entries follow existing terminal retention and restart behavior. The feature introduces no durable queue or replay store.
+Preparation can use transient language analysis and literal spans. The job retains effective model text and references needed for dispatch. Generated assets and seeds can bind later through existing job progression. Delayed dispatch and internal retries reuse the frozen bundle. A deliberate regeneration creates a new request. Process-local entries follow existing terminal retention and restart behavior. The feature introduces no durable queue or replay store.
 
 ### Dispatch attempt
 

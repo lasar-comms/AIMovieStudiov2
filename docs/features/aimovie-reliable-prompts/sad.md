@@ -64,7 +64,7 @@ C4Context
 
 1. **Target surfaces.** Extend the existing backend service, web frontend and CLI. The Next.js web app keeps its current client-side interaction and API calls in the storyboard and clip workspace (SCR-02 and SCR-03). It renders preparation errors and retry guidance in the originating workspace. The CLI uses the existing gateway for synchronising approval and sending film context on film-bound generation. There is no new navigation model. See [ADR 0001](./adr/0001-store-approved-look-in-project-metadata.md).
 2. **Project-owned generation look.** Keep an optional, revisioned approved-look record as private project metadata in a dedicated file excluded from static serving. Generation reads this record by the resolved project identity. Carry a distinct Director-approved visual text for new approvals. Treat a legacy combined idea description as approval evidence and require Director confirmation for a separate look if no unambiguous approved visual text exists. Never infer an approved look by pulling text from another project.
-3. **Shared preparation before dispatch.** One backend pipeline resolves and freezes the film, its approved look, the selected model and the effective prompt inputs for each admitted request. It consumes route and driver contributions before the last instruction check. Local language preparation runs in the studio environment and preserves literal spans separately from instructions. A failed check prevents dispatch. Long-take children are all prepared before the first child job starts. See [ADR 0002](./adr/0002-prepare-and-freeze-prompts-before-dispatch.md).
+3. **Shared preparation before dispatch.** One backend pipeline resolves and freezes the film, its approved look, the selected model and the effective prompt inputs for each admitted request. It consumes route and driver contributions before the last instruction check. The agent writes instructions for local models in English. The backend checks the language without a language model and leaves literal spans untouched. A failed check prevents dispatch. Long-take children are all prepared before the first child job starts. See [ADR 0002](./adr/0002-prepare-and-freeze-prompts-before-dispatch.md).
 
 ## 5. Building block view
 
@@ -213,13 +213,13 @@ sequenceDiagram
     participant D as Data store
     participant X as External system
     Note over Director,UI: Precondition — SCR-02 or SCR-03 is open and a local model is selected
-    Director->>UI: Describe the shot in the Director's language and start generation
+    Director->>UI: Start generation with English instructions
     UI->>S: Send the shot description and generation request
     S->>D: Read film context and optional approved look
     D-->>S: Return context for the requested film
     S->>S: Assemble instruction fields including studio and driver additions
     S->>S: Protect dialogue, proper names, on-screen text and control tokens
-    S->>S: Prepare and verify English instructions locally
+    S->>S: Check that the instructions are in English
     alt English instructions and literal text are verified
         S->>X: Submit validated instructions with literal text restored
         X-->>S: Return the generation reference
@@ -232,7 +232,7 @@ sequenceDiagram
     Note over UI,S: Postcondition — The local model receives compliant text or no job starts
 ```
 
-From the storyboard or clip workspace the Director enters a description in their language. The service assembles all model-facing text, including studio additions, and prepares the instructions locally. Dialogue, names and intended on-screen text retain their exact wording. When a stage permits generation without an approved look, English instructions are still required. If preparation or preservation cannot be verified, the model receives no job and the Director gets retry guidance in the same workspace.
+The agent turns the Director's description into English instructions, or the Director enters them in English in the storyboard or clip workspace. The service assembles all model-facing text, including studio additions, and checks that the instructions are in English. Dialogue, names and intended on-screen text retain their exact wording. When a stage permits generation without an approved look, English instructions are still required. If preparation or preservation cannot be verified, the model receives no job and the Director gets retry guidance in the same workspace.
 
 ### F4 — Recover from a preparation failure
 
@@ -408,7 +408,7 @@ The guided client uses exact approved visual text when it is unambiguous, or ask
 
 The rollout reuses the existing Studio API, web app, CLI, vault and configured generation destinations. Put approved-look files under a server-private namespace within the existing persistent volume and deny that namespace through the static asset boundary. Preserve existing public media paths. The default Compose deployment uses loopback access.
 
-A locally installed language adapter will be qualified in the existing studio environment. No reusable text translator was located in the current stack. The selected implementation must have a readiness check. Release validation must establish that it can resolve the representative multilingual cases in §10. A missing local preparation capability fails requests that need it before model dispatch and explains how to recover.
+No language model is installed for prompts. The language check uses word frequency data from a Python package and runs inside the backend. A request in another language stops before model dispatch, and the refusal names the words to translate.
 
 ## 8. Crosscutting concepts
 
@@ -416,7 +416,7 @@ A locally installed language adapter will be qualified in the existing studio en
 |---|---|---|
 | Project identity | Resolve from trusted project and shot records. For an explicit source reference compare the film identity before reading look content. Requests cannot override authoritative project metadata with look text or an unrelated project ID. | Spec AC-05–07, ADR 0001 |
 | Existing access boundary | The current backend assumes a trusted single vault operator and has no per-film ACL. The gateway guard is an accidental-bypass guard. Never use it as proof of access. For any foreign source, use a generic rejection without reading its contents or confirming its presence. Use an access-specific explanation only where access is established by an existing trusted boundary. The private approval file is excluded from static serving and normal project responses. | Spec AC-05 and AC-07 |
-| Language and visual precedence | Assemble all effective text with the approved look governing conflicting style instructions. Preserve action and subjects. Capture literal text from structured or tagged input when available. Protect explicit dialogue and signage spans, proper names and model control tokens before local rewriting and restore them exactly. Cover unmarked input in qualification and fail with retry guidance when fabricating, translating or losing literal text cannot be ruled out. Treat existing H3 dialogue labels as input structure and preserve the dialogue language. Local instructions are English, including negative or driver-added guidance wherever used. | Spec AC-03 and AC-09 |
+| Language and visual precedence | Assemble all effective text with the approved look governing conflicting style instructions. Preserve action and subjects. Capture literal text from structured or tagged input when available. Explicit dialogue and signage in quotation marks, library names, marked names and model control tokens stay exactly as written. The studio never rewrites them. Unmarked text in another language is refused with the words to translate. Treat existing H3 dialogue labels as input structure and preserve the dialogue language. Local instructions are English, including negative or driver-added guidance wherever used. | Spec AC-03 and AC-09 |
 | Queue binding | Freeze resolved film identity, approval revision, selected model and prepared prompt bundle once per admitted request. Keep the snapshot in the existing job representation where delayed work needs it. Pin each child destination and validated workflow version and text slots, including a separately chosen keyframe driver. Fail that dispatch safely if the pinned destination or workflow is unavailable. Bind generated assets and seeds later without changing prepared text. | Spec AC-10, ADR 0002 |
 | Feedback | Reuse current error channels with a safe reason and normal retry guidance. No automatic provider substitution for prompt preparation errors. | UX US-04 |
 | Privacy and observability | Report path, preparation outcome and failure class without logging raw film material or exposing foreign look data. Apply redaction to existing raw prompt logs on these paths, including long-take keyframes. Reuse existing provider consent and routing. | Spec §6.1 |
@@ -455,7 +455,7 @@ A locally installed language adapter will be qualified in the existing studio en
 |---|---|---|---|
 | Driver contributes instructions after validation | High | Trace effective positive and negative workflow values at actual submission. Include all enumerated routes and provider variants in release evidence. | Backend |
 | Journal approval and server metadata diverge | Medium | Key sync to project identity and approval revision. Return partial failure and retry idempotently. Cover concurrent approval and generation. | Tech Lead |
-| Local language preparation misses mixed-language instructions or modifies literal text | High | Prove the selected local adapter with mixed-language fixtures and explicit literal spans before completing the generation changes. Fail closed when preparation cannot satisfy the rule. | Backend |
+| The agent sends instructions in another language, or the check misses them | Medium | State the rule in the skills and check every local prompt before dispatch. Text in another script is always refused. Very short phrases in Latin script can pass. | Backend |
 | Legacy journal contains a combined idea and look | Medium | Reuse exact approved visual text when available. Otherwise let the Director identify and approve the visual text through the existing guided workflow. Existing generation remains usable while there is no approved look in the studio. | Tech Lead |
 
 ## 12. Glossary

@@ -17,7 +17,7 @@ Apply each film’s effective approved look across frame and clip generation whi
 flowchart LR
     T1["T1 Inventory generation paths and final prompt writers"]
     T2["T2 Persist private film look revisions"]
-    T3["T3 Qualify the installed local prompt language adapter"]
+    T3["T3 Check that local model prompts are in English"]
     T4["T4 Expose and preserve hosted driver prompt fields"]
     T5["T5 Expose ComfyUI image and angle text slots"]
     T6["T6 Expose ComfyUI video text and enhancement before submission"]
@@ -64,7 +64,7 @@ flowchart LR
     T18 --> T19
 ```
 
-T1 inventories the generation paths, T2 builds the private approval store and T3 qualifies the local language adapter. Those three tasks can start in parallel. The shared shot route, driver fixtures and gateway files each create an overlapping file lane. The dependency graph keeps admission after its required preparation adapters and results after their owning job state.
+T1 inventories the generation paths, T2 builds the private approval store and T3 adds the language check. Those three tasks can start in parallel. The shared shot route, driver fixtures and gateway files each create an overlapping file lane. The dependency graph keeps admission after its required preparation adapters and results after their owning job state.
 
 The browser scenarios can use mocked HTTP and polling responses while the model-facing cases are verified by the backend suite.
 
@@ -76,7 +76,7 @@ The browser scenarios can use mocked HTTP and polling responses while the model-
 |---|---|---|---|---|
 | T1 | [Inventory generation paths and final prompt writers](./inventory-generation-paths.md) | docs | — | The coverage matrix check maps every enabled frame and clip entry point, provider, workflow variant and text slot to a disposition and a model-boundary fixture. |
 | T2 | [Persist private film look revisions](./persist-private-look.md) | infra | — | Vault tests prove atomic revision updates, legacy instance stability, project recreation isolation and exclusion from assets, enumeration and project responses. |
-| T3 | [Qualify the installed local prompt language adapter](./qualify-local-language-adapter.md) | infra | — | Local adapter qualification fixtures verify readiness, mixed-language conversion and literal preservation, with safe failure on unavailable or unverifiable output. |
+| T3 | [Check that local model prompts are in English](./check-prompt-language.md) | infra | — | Tests accept English instructions with film text in any language, refuse other instructions, and name the words to translate. The skills tell the agent to write local model instructions in English. |
 | T4 | [Expose and preserve hosted driver prompt fields](./adapt-hosted-drivers.md) | infra | T1 | Hosted payload fixture tests prove that final prompt fields survive vendor payload construction and extra_params cannot replace them. |
 | T5 | [Expose ComfyUI image and angle text slots](./adapt-comfy-image-drivers.md) | infra | T4 | ComfyUI image fixture tests capture prepared positive, negative and camera/workflow text at actual submit and reject a missing required slot. |
 | T6 | [Expose ComfyUI video text and enhancement before submission](./adapt-comfy-video-drivers.md) | infra | T5 | Video payload fixture tests prove prepared motion, camera, H3 and LTX IA2V text reaches the configured workflow without a later unchecked rewrite. |

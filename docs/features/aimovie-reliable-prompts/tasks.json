@@ -43,7 +43,7 @@
     },
     {
       "id": "T3",
-      "title": "Qualify the installed local prompt language adapter",
+      "title": "Check that local model prompts are in English",
       "layer": "infra",
       "deps": [],
       "acs": [
@@ -51,15 +51,16 @@
         "AC-04",
         "AC-08"
       ],
-      "dod": "Local adapter qualification fixtures verify readiness, mixed-language conversion and literal preservation, with safe failure on unavailable or unverifiable output.",
+      "dod": "Tests accept English instructions with film text in any language, refuse other instructions, and name the words to translate. The skills tell the agent to write local model instructions in English.",
       "files_hint": [
-        "backend/core/logic/local_prompt_language.py",
+        "backend/core/logic/prompt_language.py",
         "backend/requirements.txt",
-        "backend/Dockerfile",
-        "backend/tests/test_local_prompt_language.py"
+        "backend/tests/test_prompt_language.py",
+        ".agents/skills/aimovie-cli/SKILL.md",
+        ".agents/skills/aimovie-director/references/studio.md"
       ],
-      "file": "docs/features/aimovie-reliable-prompts/tasks/qualify-local-language-adapter.md",
-      "status": "in_progress"
+      "file": "docs/features/aimovie-reliable-prompts/tasks/check-prompt-language.md",
+      "status": "done"
     },
     {
       "id": "T4",

@@ -54,7 +54,7 @@ This task establishes the path inventory used to prove frame and clip coverage.
 >
 > — `sad.md §11, Prompt additions after validation, abridged` · [Full text](../sad.md)
 
-> The backend resolves local execution using the registered provider and execution configuration. It accepts prepared prompt fields as authoritative in the eventual provider payload. Workflow or provider options that can overwrite or rewrite these fields must be brought into preparation and validated. A supported path that cannot be verified blocks release readiness, including existing enhancement modes and supported custom workflow variants. Use an installed local language adapter for inputs requiring rewriting or verification and keep its failures inside the normal preparation error path.
+> The backend resolves local execution using the registered provider and execution configuration. It accepts prepared prompt fields as authoritative in the eventual provider payload. Workflow or provider options that can overwrite or rewrite these fields must be brought into preparation and validated. A supported path that cannot be verified blocks release readiness, including existing enhancement modes and supported custom workflow variants. The agent writes the instructions in English. The backend only checks the language, without a language model, and reports a refusal through the normal preparation error path.
 >
 > — `adr/0002-prepare-and-freeze-prompts-before-dispatch.md §Decision outcome, Authoritative provider inputs, abridged` · [Full text](../adr/0002-prepare-and-freeze-prompts-before-dispatch.md)
 
@@ -88,9 +88,9 @@ Internal — no API surface.
 
 ### AC-03 (US-03) — domain invariant
 
-> **Given** the Director requests a local generation and the shot description or studio-added guidance contains non-English instructions
-> **When** the studio prepares the final prompt
-> **Then** the local model receives English throughout the instructions, including all studio additions, while the shot intent, approved look and literal wording of spoken lines, proper names and text intended to appear in the frame are preserved.
+> **Given** the Director asks the agent for a local generation in any language
+> **When** the agent requests it and the studio prepares the final prompt
+> **Then** the agent supplies the instructions in English and the local model receives English throughout, including all studio additions, with spoken lines, proper names and text intended to appear in the frame in their literal wording. If any instruction is not in English, the studio refuses the request and names the words to translate.
 >
 > — `spec.md §5, AC-03, verbatim` · [Full text](../spec.md)
 
@@ -98,7 +98,7 @@ Internal — no API surface.
 
 > **Given** a new or existing film has no approved look and its current stage already permits generation
 > **When** the Director generates or regenerates a frame or clip
-> **Then** generation can proceed without an added look or manual conversion. If the model is local, all generation instructions are still in English.
+> **Then** generation can proceed without an added look. If the model is local, all generation instructions must still be in English.
 >
 > — `spec.md §5, AC-08, verbatim` · [Full text](../spec.md)
 

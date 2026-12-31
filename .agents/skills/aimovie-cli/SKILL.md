@@ -100,6 +100,7 @@ An agent uses only the media of the current film, what the director provided, an
 - Before creating shots or generating their frames or clips, read [from storyboard to studio](../aimovie-director/references/studio.md). It covers presets whose framing differs from their label, the establishing frame, and `first_frame_path` for a cut to a new angle. Do this for a direct request too.
 - Follow exact settings the user gave. If the request leaves the staging or the breakdown into shots open, use [aimovie-director](../aimovie-director/SKILL.md) first.
 - If the plan step has storyboard notes, build the prompt from them.
+- For a local model, write the prompt, the negative prompt, and every keyframe prompt in English yourself, whatever language the director speaks. Do not ask the director to translate. See [language](../aimovie-director/references/studio.md#language) for names, spoken lines, and signs.
 
 ## Consent and errors
 

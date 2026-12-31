@@ -40,7 +40,7 @@ file: "docs/features/aimovie-reliable-prompts/tasks/verify-model-bound-generatio
 
 > **As a** Director
 > **I want** to describe a shot in my language for a local model
-> **So that** I can work naturally without translating generation instructions myself.
+> **So that** the agent passes my idea to the model in English and I keep working in my language.
 >
 > — `spec.md §4, US-03, verbatim` · [Full text](../spec.md)
 
@@ -120,9 +120,9 @@ Internal — no API surface.
 
 ### AC-03 (US-03) — domain invariant
 
-> **Given** the Director requests a local generation and the shot description or studio-added guidance contains non-English instructions
-> **When** the studio prepares the final prompt
-> **Then** the local model receives English throughout the instructions, including all studio additions, while the shot intent, approved look and literal wording of spoken lines, proper names and text intended to appear in the frame are preserved.
+> **Given** the Director asks the agent for a local generation in any language
+> **When** the agent requests it and the studio prepares the final prompt
+> **Then** the agent supplies the instructions in English and the local model receives English throughout, including all studio additions, with spoken lines, proper names and text intended to appear in the frame in their literal wording. If any instruction is not in English, the studio refuses the request and names the words to translate.
 >
 > — `spec.md §5, AC-03, verbatim` · [Full text](../spec.md)
 
@@ -162,7 +162,7 @@ Internal — no API surface.
 
 > **Given** a new or existing film has no approved look and its current stage already permits generation
 > **When** the Director generates or regenerates a frame or clip
-> **Then** generation can proceed without an added look or manual conversion. If the model is local, all generation instructions are still in English.
+> **Then** generation can proceed without an added look. If the model is local, all generation instructions must still be in English.
 >
 > — `spec.md §5, AC-08, verbatim` · [Full text](../spec.md)
 

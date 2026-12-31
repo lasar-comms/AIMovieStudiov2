@@ -16,7 +16,7 @@ Directors approve a look for a film. The studio records it, while the agent curr
 
 The roadmap makes consistent application of the approved look a prerequisite for sharing a look across a series. This step covers individual films.
 
-Apply the approved film look automatically to every frame and clip generation when the film has one. Ensure final prompts sent to local models are in English. The agent continues speaking to the director in the director's language. Roadmap decision D6 establishes English for stage documents and the film's language for spoken lines. Spoken lines, proper names and text intended to appear in the frame retain their original wording as film content. All instructions to local models, including instructions added by the studio, are in English.
+Apply the approved film look automatically to every frame and clip generation when the film has one. Ensure final prompts sent to local models are in English. The agent continues speaking to the director in the director's language. Roadmap decision D6 establishes English for stage documents and the film's language for spoken lines. Spoken lines, proper names and text intended to appear in the frame retain their original wording as film content. All instructions to local models, including instructions added by the studio, are in English. The agent writes them in English. This includes the visual text of the approved look, which the agent explains to the Director in their language. The studio does not translate, and in its own window the Director writes instructions for a local model in English.
 
 ## 2. Goals
 
@@ -46,8 +46,8 @@ Apply the approved film look automatically to every frame and clip generation wh
 ### US-03: Describe shots in my language
 
 **As a** Director
-**I want** to describe a shot in my language for a local model
-**So that** I can work naturally without translating generation instructions myself.
+**I want** to describe a shot to the agent in my language for a local model
+**So that** the agent passes my idea to the model in English and I keep working in my language.
 
 ### US-04: Recover from prompt preparation failure
 
@@ -77,9 +77,9 @@ Apply the approved film look automatically to every frame and clip generation wh
 
 ### AC-03 (US-03) — domain invariant
 
-**Given** the Director requests a local generation and the shot description or studio-added guidance contains non-English instructions
-**When** the studio prepares the final prompt
-**Then** the local model receives English throughout the instructions, including all studio additions, while the shot intent, approved look and literal wording of spoken lines, proper names and text intended to appear in the frame are preserved.
+**Given** the Director asks the agent for a local generation in any language
+**When** the agent requests it and the studio prepares the final prompt
+**Then** the agent supplies the instructions in English and the local model receives English throughout, including all studio additions, with spoken lines, proper names and text intended to appear in the frame in their literal wording. If any instruction is not in English, the studio refuses the request and names the words to translate.
 
 ### AC-04 (US-04) — error
 
@@ -109,7 +109,7 @@ Apply the approved film look automatically to every frame and clip generation wh
 
 **Given** a new or existing film has no approved look and its current stage already permits generation
 **When** the Director generates or regenerates a frame or clip
-**Then** generation can proceed without an added look or manual conversion. If the model is local, all generation instructions are still in English.
+**Then** generation can proceed without an added look. If the model is local, all generation instructions must still be in English.
 
 ### AC-09 (US-01, US-02) — conflicting visual instructions
 
@@ -157,7 +157,7 @@ Apply the approved film look automatically to every frame and clip generation wh
 |---|---|---|---|
 | AC-01 | frame generation applies the effective film look | e2e-through-UI + contract | In SCR-02, generate and regenerate from the storyboard without repeating the approved look. Both requests show normal progress and results, and the final model inputs include the look. |
 | AC-02 | clip generation applies the look and keeps the shot action | e2e-through-UI + contract | In SCR-03, generate a take and repeat generation from the existing controls. Final inputs keep the approved look and the requested motion and action, including for long-take children where applicable. |
-| AC-03 | local model receives English instructions and exact film text | integration + contract + e2e-through-UI | Submit mixed-language shot text in SCR-02 and SCR-03. At actual local model submission, all instruction slots are English, including negative, studio-added and workflow text. Shot intent and the look survive, and dialogue, names and on-screen text match the source exactly. |
+| AC-03 | local model receives English instructions and exact film text | integration + contract + e2e-through-UI | Submit English instructions with film text in another language through the agent, SCR-02 and SCR-03. At actual local model submission, all instruction slots are English, including negative, studio-added and workflow text. Shot intent and the look survive, and dialogue, names and on-screen text match the source exactly. |
 | AC-04 | preparation failure stops generation and retry reads current inputs | integration + component + e2e-through-UI | An unreadable approval or unverifiable local prompt, including in a later long-take unit, produces zero model starts and no model substitution. SCR-02 and SCR-03 show the safe reason beside the initiating action and retain the form and model. Correct inputs and retry through the same action. The new request prepares from the current inputs and approval. A second refusal shows its own reason. |
 | AC-05 | unverified foreign look reference is rejected privately | contract + component | The request stops before dispatch and before reading the foreign look. The response and workspace feedback use the same safe rejection whether the referenced approval exists or is absent, without revealing identifying details or look text. |
 | AC-06 | switching films selects the current film look | e2e-through-UI | Generate in film A, switch to film B through SCR-01, generate, then switch back and generate again. Final inputs and result placement follow A, B, A, with each request using only its owning film's approval. |
@@ -174,7 +174,7 @@ The browser flows follow [UX flows US-01–US-05](./ux-flows.md#flows). The comp
 
 | AC | Test name | Level | Expected outcome |
 |---|---|---|---|
-| AC-03, AC-04 | unavailable or unverifiable local preparation fails safely | integration | Exercise unavailable local preparation, modified or lost literal text, and prepared instructions exceeding the selected limit. Each request stops with safe retry guidance before any model starts. Local preparation sends no film material to a new external service. |
+| AC-03, AC-04 | instructions in another language are refused safely | integration | Submit instructions in another language, including in studio-added text, and instructions exceeding the selected limit. Each request stops with safe retry guidance before any model starts. The refusal names the words to translate. The check sends no film material to an external service. |
 | AC-04 | malformed approval differs from an absent approval | integration | An invalid, unreadable or mismatched approval record stops generation with retry guidance. A genuinely absent approval follows AC-08 when the stage permits generation. |
 | AC-05, AC-07 | missing film or malformed source is refused before dispatch | contract | An unresolved target or invalid explicit source receives safe feedback with zero model starts and no disclosure of another film's approval. |
 | AC-05 | private look stays outside public project and media responses | contract | Verify that regular project responses, media enumeration and public asset serving exclude the private approval record. |
@@ -183,7 +183,7 @@ The browser flows follow [UX flows US-01–US-05](./ux-flows.md#flows). The comp
 
 ### Test data
 
-- Start the real studio service with a temporary project and journal store and its real process-local job state. For integration coverage, use the installed local language adapter and synthetic projects, shots and takes. Capture submitted input at a deterministic test destination for repeatability. Before release, qualify the actual local workflow and enabled provider variants at their effective model inputs using synthetic film material.
+- Start the real studio service with a temporary project and journal store and its real process-local job state. For integration coverage, use synthetic projects, shots and takes. Capture submitted input at a deterministic test destination for repeatability. Before release, qualify the actual local workflow and enabled provider variants at their effective model inputs using synthetic film material.
 - Seed dated and legacy film identities, two distinct look texts, absent approval, and committed and pending revisions. Use unambiguous, tagged and unmarked multilingual fixtures with dialogue, names, signage and model control tokens. Include missing or mismatched identity, duplicate journals, stale or conflicting revisions, lost acknowledgement and a deleted and recreated project ID in the approval and queue fixtures. Use the existing trusted access evidence for the accessible-film branch and exercise the generic branch when that evidence is absent.
 - Use fresh film fixtures and reset captured submissions per test. For queue cases, control the point between admission and dispatch and drain or cancel pending work at teardown. Stop the isolated service and remove its temporary store at suite teardown.
 
@@ -199,4 +199,4 @@ These workloads measure correctness under repeated requests. The submission rate
 ### CI placement
 
 - On every PR, run unit, component and contract checks and the real temporary-store integration cases that can run without a model installation.
-- Before release, run the browser flows, the installed local adapter and workflow checks, and both workloads. Record evidence for each supported route in the release inventory and block qualification when a supported path has no verified model-bound input.
+- Before release, run the browser flows, the language and workflow checks, and both workloads. Record evidence for each supported route in the release inventory and block qualification when a supported path has no verified model-bound input.

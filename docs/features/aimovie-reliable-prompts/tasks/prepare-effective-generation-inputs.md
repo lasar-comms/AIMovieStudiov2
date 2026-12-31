@@ -19,7 +19,7 @@ file: "docs/features/aimovie-reliable-prompts/tasks/prepare-effective-generation
 
 ## Place in the sequence
 
-- **Blocked by** — T2 — Persist private film look revisions, T3 — Qualify the installed local prompt language adapter, T4 — Expose and preserve hosted driver prompt fields.
+- **Blocked by** — T2 — Persist private film look revisions, T3 — Check that local model prompts are in English, T4 — Expose and preserve hosted driver prompt fields.
 - **Blocks** — T10 — Prepare frame, regeneration and variation submissions, T12 — Prepare clip generation and retake submissions, T13 — Prepare generic image and video submissions.
 - **Wave 3** — starts after the prerequisite task results are available.
 - **Lane** — own lane.
@@ -28,7 +28,7 @@ file: "docs/features/aimovie-reliable-prompts/tasks/prepare-effective-generation
 
 > **As a** Director
 > **I want** to describe a shot in my language for a local model
-> **So that** I can work naturally without translating generation instructions myself.
+> **So that** the agent passes my idea to the model in English and I keep working in my language.
 >
 > — `spec.md §4, US-03, verbatim` · [Full text](../spec.md)
 
@@ -50,7 +50,7 @@ This task provides shared safe admission inputs for every generation route.
 >
 > — `sad.md §5, Provider assembly, abridged` · [Full text](../sad.md)
 
-> **Chosen** — Shared preparation and admission with a frozen bundle. The preparation step reads the project approval for the request once, validates any explicit look source, protects and restores literal spans identified by structured fields, existing tags or the qualified local parser, resolves style conflicts and prepares the effective English instructions for local execution. It prepares all known segment and keyframe prompts before dispatching any work.
+> **Chosen** — Shared preparation and admission with a frozen bundle. The preparation step reads the project approval for the request once, validates any explicit look source, keeps literal spans identified by quotation marks, existing tags or known names, resolves style conflicts and checks that the effective instructions for local execution are in English. It prepares all known segment and keyframe prompts before dispatching any work.
 >
 > — `adr/0002-prepare-and-freeze-prompts-before-dispatch.md §Decision outcome, Shared preparation, abridged` · [Full text](../adr/0002-prepare-and-freeze-prompts-before-dispatch.md)
 
@@ -102,9 +102,9 @@ Internal — no API surface.
 
 ### AC-03 (US-03) — domain invariant
 
-> **Given** the Director requests a local generation and the shot description or studio-added guidance contains non-English instructions
-> **When** the studio prepares the final prompt
-> **Then** the local model receives English throughout the instructions, including all studio additions, while the shot intent, approved look and literal wording of spoken lines, proper names and text intended to appear in the frame are preserved.
+> **Given** the Director asks the agent for a local generation in any language
+> **When** the agent requests it and the studio prepares the final prompt
+> **Then** the agent supplies the instructions in English and the local model receives English throughout, including all studio additions, with spoken lines, proper names and text intended to appear in the frame in their literal wording. If any instruction is not in English, the studio refuses the request and names the words to translate.
 >
 > — `spec.md §5, AC-03, verbatim` · [Full text](../spec.md)
 
@@ -144,7 +144,7 @@ Internal — no API surface.
 
 > **Given** a new or existing film has no approved look and its current stage already permits generation
 > **When** the Director generates or regenerates a frame or clip
-> **Then** generation can proceed without an added look or manual conversion. If the model is local, all generation instructions are still in English.
+> **Then** generation can proceed without an added look. If the model is local, all generation instructions must still be in English.
 >
 > — `spec.md §5, AC-08, verbatim` · [Full text](../spec.md)
 
@@ -167,7 +167,7 @@ Internal — no API surface.
 ## Checklist
 
 - [ ] In `backend/core/logic/generation_preparation.py`, accept trusted film and selected destination context and reject an explicit foreign source before reading approval content. Read the bound film look once and reuse existing composition in `backend/core/logic/prompt_builder.py`.
-- [ ] Apply approved style to conflicts while keeping action and subjects. Protect marked and reliably identified unmarked literal spans and control tokens, run local language checks where required, restore exact literals and validate the final fields. Return immutable prepared inputs or a safe failure, using `backend/core/logic/generation_preparation.py`.
+- [ ] Apply approved style to conflicts while keeping action and subjects. For a local model pass every final field and the names from the project's library to `english_prompt`, and use the text it returns. Return immutable prepared inputs or a safe failure, using `backend/core/logic/generation_preparation.py`.
 - [ ] Exercise separate requests for two films, selected provider classification, literal spans and preparation refusal in `backend/tests/test_generation_preparation.py`.
 
 ## Edge cases

@@ -96,7 +96,7 @@ Internal — no API surface.
 
 > **Given** a new or existing film has no approved look and its current stage already permits generation
 > **When** the Director generates or regenerates a frame or clip
-> **Then** generation can proceed without an added look or manual conversion. If the model is local, all generation instructions are still in English.
+> **Then** generation can proceed without an added look. If the model is local, all generation instructions must still be in English.
 >
 > — `spec.md §5, AC-08, verbatim` · [Full text](../spec.md)
 
