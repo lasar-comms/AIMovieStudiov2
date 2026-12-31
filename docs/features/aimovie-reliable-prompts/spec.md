@@ -148,3 +148,55 @@ Apply the approved film look automatically to every frame and clip generation wh
 ## 8. Open questions
 
 <!-- N/A: All clarification findings resolved. -->
+
+## Test plan
+
+### AC coverage
+
+| AC (spec.md §5) | Test name | Level | Expected outcome |
+|---|---|---|---|
+| AC-01 | frame generation applies the effective film look | e2e-through-UI + contract | In SCR-02, generate and regenerate from the storyboard without repeating the approved look. Both requests show normal progress and results, and the final model inputs include the look. |
+| AC-02 | clip generation applies the look and keeps the shot action | e2e-through-UI + contract | In SCR-03, generate a take and repeat generation from the existing controls. Final inputs keep the approved look and the requested motion and action, including for long-take children where applicable. |
+| AC-03 | local model receives English instructions and exact film text | integration + contract + e2e-through-UI | Submit mixed-language shot text in SCR-02 and SCR-03. At actual local model submission, all instruction slots are English, including negative, studio-added and workflow text. Shot intent and the look survive, and dialogue, names and on-screen text match the source exactly. |
+| AC-04 | preparation failure stops generation and retry reads current inputs | integration + component + e2e-through-UI | An unreadable approval or unverifiable local prompt, including in a later long-take unit, produces zero model starts and no model substitution. SCR-02 and SCR-03 show the safe reason beside the initiating action and retain the form and model. Correct inputs and retry through the same action. The new request prepares from the current inputs and approval. A second refusal shows its own reason. |
+| AC-05 | unverified foreign look reference is rejected privately | contract + component | The request stops before dispatch and before reading the foreign look. The response and workspace feedback use the same safe rejection whether the referenced approval exists or is absent, without revealing identifying details or look text. |
+| AC-06 | switching films selects the current film look | e2e-through-UI | Generate in film A, switch to film B through SCR-01, generate, then switch back and generate again. Final inputs and result placement follow A, B, A, with each request using only its owning film's approval. |
+| AC-07 | accessible foreign look source is rejected | contract + component | With trusted access evidence for both films, explicitly select the other film as the look source. The request stops before model startup and the originating workspace explains the current-film rule. |
+| AC-07 | ordinary shot prose can mention another film | contract | Use the same foreign film mention in shot prose with the explicit source field absent. The request proceeds with the current film's look. |
+| AC-08 | permitted generation works for films without an approved look | integration | For new and existing films at a stage that permits generation, generate and regenerate a frame and clip without migration or look injection. Local routes still receive English instructions. |
+| AC-09 | approved style resolves conflicts and preserves subjects and action | unit + contract | For frame and clip requests, including regeneration, explicit conflicting shot style gives way to the approved style in the final submitted text. The requested subjects and action survive. |
+| AC-10 | queued work retains its film and approval while regeneration uses current state | integration + contract + e2e-through-UI | Hold admitted frame and clip work before dispatch. Change the effective approval and switch films through SCR-01, exercising each change alone and together. Release the job and check the original film, approval and prepared inputs at dispatch. Independently regenerate in each selected film and check its current approval. Progress and results stay with the originating film and shot. |
+| AC-10 | delayed job feedback stays with the originating workspace | component | Exercise progress, completion, terminal failure and, for a recoverable long take, the partial result. SCR-02 and SCR-03 show feedback for the originating job and film. SCR-03 shows the completed segment count beside the playable partial result. |
+
+The browser flows follow [UX flows US-01–US-05](./ux-flows.md#flows). The component checks use the preparation, foreign-source and delayed-job states in [Screens SCR-02 and SCR-03](./screens.md#screens). Inspect the final payload or effective workflow text where the selected model actually consumes it.
+
+### Edge cases / error paths
+
+| AC | Test name | Level | Expected outcome |
+|---|---|---|---|
+| AC-03, AC-04 | unavailable or unverifiable local preparation fails safely | integration | Exercise unavailable local preparation, modified or lost literal text, and prepared instructions exceeding the selected limit. Each request stops with safe retry guidance before any model starts. Local preparation sends no film material to a new external service. |
+| AC-04 | malformed approval differs from an absent approval | integration | An invalid, unreadable or mismatched approval record stops generation with retry guidance. A genuinely absent approval follows AC-08 when the stage permits generation. |
+| AC-05, AC-07 | missing film or malformed source is refused before dispatch | contract | An unresolved target or invalid explicit source receives safe feedback with zero model starts and no disclosure of another film's approval. |
+| AC-05 | private look stays outside public project and media responses | contract | Verify that regular project responses, media enumeration and public asset serving exclude the private approval record. |
+| AC-06, AC-10 | approval sync preserves the correct effective revision | e2e-through-UI | Through the guided approval flow, seed a confirmed look and attempt an update whose sync fails. Generation from the workspace still uses the last committed look. Reconcile the pending approval and generate again with the newly confirmed look. |
+| AC-10 | repeated polls and eligible retries reuse the admitted work | integration + contract | Concurrent polls claim each child attempt once. An eligible segment retry reuses the prepared text and pinned destination with a fresh seed. An ambiguous submit does not trigger duplicate dispatch. If the pinned destination becomes unavailable or the retry is exhausted, report the terminal outcome and retain any recoverable partial clip under the original film. |
+
+### Test data
+
+- Start the real studio service with a temporary project and journal store and its real process-local job state. For integration coverage, use the installed local language adapter and synthetic projects, shots and takes. Capture submitted input at a deterministic test destination for repeatability. Before release, qualify the actual local workflow and enabled provider variants at their effective model inputs using synthetic film material.
+- Seed dated and legacy film identities, two distinct look texts, absent approval, and committed and pending revisions. Use unambiguous, tagged and unmarked multilingual fixtures with dialogue, names, signage and model control tokens. Include missing or mismatched identity, duplicate journals, stale or conflicting revisions, lost acknowledgement and a deleted and recreated project ID in the approval and queue fixtures. Use the existing trusted access evidence for the accessible-film branch and exercise the generic branch when that evidence is absent.
+- Use fresh film fixtures and reset captured submissions per test. For queue cases, control the point between admission and dispatch and drain or cancel pending work at teardown. Stop the isolated service and remove its temporary store at suite teardown.
+
+### NFR validation (load)
+
+These workloads measure correctness under repeated requests. The submission rates pace the scenarios. The release thresholds come from §6.
+
+| §6 target | Workload | Metric and passing threshold |
+|---|---|---|
+| Generation coverage | Run the eligible entries in the release inventory at one scenario every five seconds for five seconds per entry, with a minimum 60-second run and repeated entries to fill that minimum. Drain admitted work before evaluating. Include frame and clip generation and regeneration, hosted and local routes, variations, angles, takes and retakes, long-take segments and keyframes, enhancement and supported custom workflows. Classify textless transformations separately. | Verified eligible entries divided by all eligible entries equals 100%. Each verified entry applies the look, preserves the required content and, for local routes, supplies English instructions in every effective slot. An opaque eligible path leaves the matrix below target. |
+| Film isolation | Run one two-film scenario every ten seconds for two minutes on the isolated service. Rotate film switching, both explicit foreign-source rejection branches, and an approval change while frame or clip work is held before dispatch. Drain work and inspect the actual submissions. | Zero uses of another film's look across all isolation scenarios. Explicit foreign-source refusals start zero jobs. |
+
+### CI placement
+
+- On every PR, run unit, component and contract checks and the real temporary-store integration cases that can run without a model installation.
+- Before release, run the browser flows, the installed local adapter and workflow checks, and both workloads. Record evidence for each supported route in the release inventory and block qualification when a supported path has no verified model-bound input.
