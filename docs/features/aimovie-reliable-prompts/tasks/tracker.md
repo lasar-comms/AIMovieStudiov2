@@ -22,6 +22,6 @@ The implement stage updates **Status** and **Step** as tasks progress. Status va
 | T16 | [Show actionable generation feedback in the storyboard](./show-storyboard-preparation-feedback.md) | ui | TBD lead | 7h | T11 | done | COMMIT |
 | T17 | [Show actionable generation feedback in the clip workspace](./show-clip-preparation-feedback.md) | ui | TBD lead | 6h | T13, T15, T16 | done | COMMIT |
 | T18 | [Forward film context and recovery through CLI generation](./forward-cli-generation-context.md) | ports | TBD lead | 7h | T9, T11, T13, T15 | done | COMMIT |
-| T19 | [Verify release coverage at model and client boundaries](./verify-model-bound-generation-coverage.md) | tests | TBD lead | 8h | T17, T18 | todo | — |
+| T19 | [Verify release coverage at model and client boundaries](./verify-model-bound-generation-coverage.md) | tests | TBD lead | 8h | T17, T18 | done | COMMIT |
 
 **Total** — 19 tasks, 129 hours (about 16.1 person-days).

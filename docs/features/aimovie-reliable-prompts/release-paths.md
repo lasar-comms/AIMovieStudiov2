@@ -1,6 +1,6 @@
 # Release paths — reliable prompts
 
-The admissions below compose the request. The driver rows identify the last text inputs visible at submission. A release fixture must observe both boundaries together and verify the final provider payload or ComfyUI graph. Fixture IDs below identify planned evidence. Release qualification remains pending.
+The admissions below compose the request. The driver rows identify the last text inputs visible at submission. A release fixture observes both boundaries together and verifies the final provider payload or ComfyUI graph. The evidence for each fixture ID is in [Release evidence](#release-evidence), with the paths that stay blocked.
 
 ## Admissions
 
@@ -39,4 +39,35 @@ Eligible admission cases combine with the following fixtures. Use the registry t
 | ComfyUI `wan_video` | Registry exposes the model. No bundled `wan_video` graph was found. When supplied, inspect actual CLIP/T5 text slots and any custom rewrites. | COMFY-WAN-MISSING, COMFY-WAN-INSTALLED; advertised path remains unqualified until its installed graph is verified. |
 | Registered custom workflow, image or video | Stored graph selects encoders, text primitives, fixed wording, placeholders and possible dynamic prompt rewrites. | COMFY-CUSTOM-IMAGE, COMFY-CUSTOM-VIDEO; qualify actual graph variants, including fixed negative text. Opaque text-producing nodes block qualification. |
 
-Release fixtures should cover source text in multiple languages, names and literal text, conflicting visual instructions, missing look and preparation errors. Verify zero dispatch on refusal. Record UI and CLI evidence for retries and progress, switching between films and approvals arriving during pending work.
+## Release evidence
+
+Checked on 2026-12-31 with replaced network calls. No request went to a real ComfyUI, Fal or Replicate, so image quality and how closely a model obeys the text are not part of this evidence.
+
+| Fixtures | Evidence |
+|---|---|
+| FRAME-*, ANGLE-BATCH, CLIP-*, GENERIC-*, TAKE-FIRST with every registered model of the FAL-*, REPLICATE-* and COMFY-* rows | `backend/tests/test_reliable_prompt_release.py` goes from the route through the real driver and workflow to the submitted payload. It checks the look of the film, the shot action, the absence of the other film's look, a repeated request after a new approval, and zero jobs for another language. It also fails when a model or a route is missing from the inventory. |
+| TAKE-LATER, TAKE-KEYFRAME-FLUX, refusal in a later unit, concurrent polls, retry, deleted or replaced film | `test_long_take_preflight.py`, `test_long_take_progress.py`, and the keyframe case of the release suite. |
+| COMFY-QWEN-ESTABLISH, COMFY-LTX-IA2V-ON, COMFY-CUSTOM-* with fixed or opaque text, ANGLE-DEPTH | `test_generation_prompt_drivers.py` and `test_angle_prompt_admission.py`. |
+| Foreign look source, names and literal text, conflicting style, safe messages and logs | `test_generation_preparation.py`, `test_prompt_language.py`, `test_frame_prompt_admission.py`, `test_clip_prompt_admission.py`. |
+| Approval, privacy of the saved look, pending and competing approvals | `test_approved_look.py`, `test_approved_look_api.py`, `tests/skills/look-approval.test.cjs`. |
+| CLI: film context, refusal, exit codes, continued job | `tests/skills/gateway-generation-context.test.cjs`. |
+| UI: refusal, kept inputs, retry, two films, partial long take | 13 scenarios of SCR-02 and SCR-03 passed in Chromium against the real backend with fake models. The repository has no browser test setup, so they are not a saved suite and have to be repeated by hand after a change of these screens. |
+
+### Release blocks
+
+| Path | State |
+|---|---|
+| `wan_video` | Blocked. The studio has no workflow for it, so a request is refused before a job starts. Qualify it when a graph is installed. |
+| LTX IA2V with prompt enhancement | Blocked. The model would read a text that the studio cannot check. The studio refuses it and no longer offers it. |
+| Custom workflows whose text comes from an unknown node | Blocked. The studio refuses them and names the reason. |
+| TAKE-KEYFRAME-QWEN | The fallback driver is unreachable while Flux 2 is registered. Its own boundary is qualified as `qwen_image`. |
+
+### Known limits
+
+- The language check recognises other scripts, and two foreign words in a row in Latin script. A single foreign word or a short fragment with common English words can pass it.
+- The approved look has precedence in the text of the prompt. A model can still follow it only in part.
+- Asset sheets and turnarounds are outside this contract and keep their old prompts.
+
+## Coverage rule
+
+New fixtures should cover source text in multiple languages, names and literal text, conflicting visual instructions, missing look and preparation errors. Verify zero dispatch on refusal. Record UI and CLI evidence for retries and progress, switching between films and approvals arriving during pending work.

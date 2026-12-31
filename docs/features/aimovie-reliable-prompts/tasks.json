@@ -457,7 +457,7 @@
         "backend/tests/test_reliable_prompt_release.py"
       ],
       "file": "docs/features/aimovie-reliable-prompts/tasks/verify-model-bound-generation-coverage.md",
-      "status": "todo"
+      "status": "done"
     }
   ]
 }

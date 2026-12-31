@@ -9,8 +9,8 @@ files_hint: ["docs/features/aimovie-reliable-prompts/release-paths.md", "backend
 owner: "<TBD lead>"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 dod: "The release matrix suite proves coverage for every supported route and provider variant, zero cross-film look uses and zero job starts on every tested preparation failure."
 file: "docs/features/aimovie-reliable-prompts/tasks/verify-model-bound-generation-coverage.md"
 ---
