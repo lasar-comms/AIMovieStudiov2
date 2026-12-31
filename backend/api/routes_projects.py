@@ -15,6 +15,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
 from core import agent_files
+from core.logic.approved_look import ApprovedLookError, project_lifecycle
 
 router = APIRouter()
 
@@ -180,10 +181,16 @@ async def delete_project(
     delete_agent_files: bool = Query(False, include_in_schema=False),
 ):
     """Delete a project and all its data."""
-    project_dir = _project_dir(project_id)
-    if not project_dir.exists():
-        raise HTTPException(status_code=404, detail="Project not found")
+    try:
+        with project_lifecycle(VAULT_DIR, project_id) as project_dir:
+            return _delete_project(project_dir, project_id, delete_agent_files)
+    except ApprovedLookError as error:
+        if error.code == "project_not_found":
+            raise HTTPException(status_code=404, detail="Project not found") from None
+        raise
 
+
+def _delete_project(project_dir: Path, project_id: str, delete_agent_files: bool):
     import shutil
     moved = {}
     if delete_agent_files:

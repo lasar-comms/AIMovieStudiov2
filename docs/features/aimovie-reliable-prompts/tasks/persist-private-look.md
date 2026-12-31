@@ -9,8 +9,8 @@ files_hint: ["backend/api/routes_projects.py", "backend/app.py", "backend/api/ro
 owner: "<TBD lead>"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 dod: "Vault tests prove atomic revision updates, legacy instance stability, project recreation isolation and exclusion from assets, enumeration and project responses."
 file: "docs/features/aimovie-reliable-prompts/tasks/persist-private-look.md"
 ---

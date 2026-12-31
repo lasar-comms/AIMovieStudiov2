@@ -24,6 +24,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from core.gateway_guard import GatewayGuard
+from core.logic.approved_look import is_private_asset_path
 
 VAULT_DIR = Path(__file__).parent / "assets"
 VAULT_DIR.mkdir(parents=True, exist_ok=True)
@@ -62,8 +63,19 @@ app.add_middleware(
     expose_headers=["*"],
 )
 
-# Serve static asset files (images, videos, audio)
-app.mount("/assets", StaticFiles(directory=str(VAULT_DIR)), name="assets")
+class PrivateVaultFiles(StaticFiles):
+    def lookup_path(self, path: str):
+        vault = Path(self.directory)
+        if is_private_asset_path(vault / path, vault):
+            return "", None
+        full_path, metadata = super().lookup_path(path)
+        if metadata is not None and is_private_asset_path(Path(full_path), vault.resolve()):
+            return "", None
+        return full_path, metadata
+
+
+# Serve static asset files (images, videos, audio).
+app.mount("/assets", PrivateVaultFiles(directory=str(VAULT_DIR)), name="assets")
 
 
 @app.get("/health", tags=["System"])

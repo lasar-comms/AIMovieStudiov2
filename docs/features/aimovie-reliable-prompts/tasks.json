@@ -39,7 +39,7 @@
         "backend/tests/test_approved_look.py"
       ],
       "file": "docs/features/aimovie-reliable-prompts/tasks/persist-private-look.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T3",

@@ -5,7 +5,7 @@ The implement stage updates **Status** and **Step** as tasks progress. Status va
 | # | Task | Layer | Owner | Estimate | Blocked by | Status | Step |
 |---|---|---|---|---|---|---|---|
 | T1 | [Inventory generation paths and final prompt writers](./inventory-generation-paths.md) | docs | TBD lead | 4h | — | done | COMMIT |
-| T2 | [Persist private film look revisions](./persist-private-look.md) | infra | TBD lead | 8h | — | todo | — |
+| T2 | [Persist private film look revisions](./persist-private-look.md) | infra | TBD lead | 8h | — | done | COMMIT |
 | T3 | [Qualify the installed local prompt language adapter](./qualify-local-language-adapter.md) | infra | TBD lead | 8h | — | todo | — |
 | T4 | [Expose and preserve hosted driver prompt fields](./adapt-hosted-drivers.md) | infra | TBD lead | 6h | T1 | todo | — |
 | T5 | [Expose ComfyUI image and angle text slots](./adapt-comfy-image-drivers.md) | infra | TBD lead | 6h | T4 | todo | — |
