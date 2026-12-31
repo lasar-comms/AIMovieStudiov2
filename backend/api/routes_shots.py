@@ -34,6 +34,8 @@ from core.schemas.camera import (
 )
 from core.drivers import get_image_driver, get_video_driver
 from core.drivers.base import VideoGenerationRequest, VideoGenerationMode, AspectRatio, GenerationStatus
+from core.logic.generation_preparation import FilmContext, film_context, prepare_generation
+from core.studio_error import StudioError
 from core.logic.prompt_builder import build_prompt, parse_dialogue_tags, build_qwen_reference_prompt, character_name_matches
 
 router = APIRouter()
@@ -350,6 +352,16 @@ def _shot_reference_paths(
     return required
 
 
+async def _film_of(
+    project_id: str, look_source: Optional[str], shot_assets: List[dict], requested: Optional[str] = None,
+) -> FilmContext:
+    """Resolve the film of a shot. A request that names another film is refused."""
+    if requested is not None and requested != project_id:
+        raise StudioError(404, "generation.not_found", "The requested shot was not found in this film.")
+    names = [asset["asset_name"] for asset in shot_assets if asset.get("asset_name")]
+    return await film_context(VAULT_DIR, project_id, look_source, names)
+
+
 @router.post("/frame")
 async def generate_shot_frame(req: ShotFrameGenerateRequest):
     """Generate a storyboard frame for a shot using the selected image driver."""
@@ -362,6 +374,7 @@ async def generate_shot_frame(req: ShotFrameGenerateRequest):
     if not shot:
         raise HTTPException(status_code=404, detail="Shot not found")
     shot_assets = shot.get("assets", [])
+    film = await _film_of(shot_project_id, req.look_source_project_id, shot_assets, req.project_id)
 
     # Load full asset records early (needed for scene context and asset descriptions)
     all_assets = _load_assets(shot_project_id) if shot else []
@@ -482,7 +495,7 @@ async def generate_shot_frame(req: ShotFrameGenerateRequest):
             focused_character_names.append(display_name)
 
     if focused_character_names and establishing_frame:
-        print(f"[routes_shots] named characters: {focused_character_names}")
+        print(f"[routes_shots] named characters: {len(focused_character_names)}")
 
     # Second pass: separate assets by role for multi-reference workflow.
     # Prompt enrichments are built by build_prompt() — this pass only
@@ -506,7 +519,6 @@ async def generate_shot_frame(req: ShotFrameGenerateRequest):
                 display_name = desc if desc else name
             # Skip non-focused characters when a focus is detected (subsequent shots only)
             if focused_character_names and establishing_frame and display_name not in focused_character_names:
-                print(f"[routes_shots] skipping character '{display_name}' (not focused)")
                 continue
             if img:
                 character_images.append(img)
@@ -682,7 +694,6 @@ async def generate_shot_frame(req: ShotFrameGenerateRequest):
         raise HTTPException(status_code=400, detail="The combined shot prompt and recipe instructions exceed 4000 characters. Shorten the prompt or asset descriptions.")
 
     print(f"[routes_shots] characters={len(character_images)}, location={'yes' if location_image else 'no'}, has_establishing={'yes' if establishing_frame else 'no'}, action={'yes' if has_action else 'no'}")
-    print(f"[routes_shots] effective_prompt={effective_prompt}")
     print(f"[routes_shots] ref_paths={ref_paths}")
 
     # Default negative prompt — kept short for qwen_image_edit (cfg=1 means
@@ -693,7 +704,6 @@ async def generate_shot_frame(req: ShotFrameGenerateRequest):
     if is_establishing:
         base_negative = "close-up shot, cropped environment, " + base_negative
     effective_negative = req.negative_prompt or base_negative
-    print(f"[routes_shots] effective_negative={effective_negative}")
 
     # Denoise: user override > defaults.
     # For qwen_image_edit: always 1.0. The VL encoder provides scene/character
@@ -754,7 +764,7 @@ async def generate_shot_frame(req: ShotFrameGenerateRequest):
         extra_params=extra_params,
     )
 
-    response = await driver.generate(gen_req)
+    response = await (await prepare_generation(driver, gen_req, film)).submit()
     if response.status == GenerationStatus.FAILED:
         return response.model_dump()
 
@@ -971,6 +981,8 @@ async def generate_shot_variation(req: ShotVariationRequest):
     if not source_shot.get("frame_image_path"):
         raise HTTPException(status_code=400, detail="Source shot has no frame to vary from")
 
+    film = await _film_of(req.project_id, req.look_source_project_id, source_shot.get("assets", []))
+
     # Create the new shot
     new_shot_id = str(uuid.uuid4())
     now = datetime.utcnow().isoformat()
@@ -1045,7 +1057,7 @@ async def generate_shot_variation(req: ShotVariationRequest):
         )
     except ValidationError as exc:
         raise HTTPException(status_code=400, detail=f"Invalid variation settings: {exc.errors()[0]['msg']}") from exc
-    response = await driver.generate(gen_req)
+    response = await (await prepare_generation(driver, gen_req, film)).submit()
     if response.status == GenerationStatus.FAILED:
         return {"shot": new_shot, "generation": response.model_dump()}
 

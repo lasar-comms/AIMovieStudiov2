@@ -9,8 +9,8 @@ files_hint: ["backend/api/routes_shots.py", "backend/tests/test_frame_prompt_adm
 owner: "<TBD lead>"
 estimate: "6h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 dod: "Frame and variation route tests capture model-bound text for new and repeated requests and assert zero driver calls for preparation refusal or foreign source."
 file: "docs/features/aimovie-reliable-prompts/tasks/admit-frames-and-variations.md"
 ---

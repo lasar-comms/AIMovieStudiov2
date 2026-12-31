@@ -131,6 +131,8 @@ class ShotFrameGenerateRequest(BaseModel):
     zoom: Optional[float] = None
     prompt_override: Optional[str] = None
     extra_params: Dict[str, Any] = Field(default_factory=dict, description="Model-specific extra params (e.g. loras, cfg, steps)")
+    project_id: Optional[str] = Field(None, description="Film of the shot. It must match the shot when given")
+    look_source_project_id: Optional[str] = Field(None, description="Film whose look to use. Only the current film is accepted")
 
 
 class ShotVariationRequest(BaseModel):
@@ -149,6 +151,7 @@ class ShotVariationRequest(BaseModel):
     reference_image_paths: Optional[List[str]] = None
     extra_params: Dict[str, Any] = Field(default_factory=dict)
     shot_type: ShotType = ShotType.MEDIUM
+    look_source_project_id: Optional[str] = Field(None, description="Film whose look to use. Only the current film is accepted")
 
 
 class ShotVideoGenerateRequest(BaseModel):

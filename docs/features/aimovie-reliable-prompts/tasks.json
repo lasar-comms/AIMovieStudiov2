@@ -230,7 +230,7 @@
         "backend/tests/test_frame_prompt_admission.py"
       ],
       "file": "docs/features/aimovie-reliable-prompts/tasks/admit-frames-and-variations.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T11",
