@@ -238,7 +238,7 @@
         "tests/skills/setup-instructions.test.cjs"
       ],
       "file": "docs/features/aimovie-thrifty-agent/tasks/12-download-start.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T13",

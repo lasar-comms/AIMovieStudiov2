@@ -54,6 +54,13 @@ async function startFileSource(files) {
         response.write(data.subarray(0, entry.cutAt), () => response.destroy());
         return;
       }
+      // A slow source sends one byte now and then, so a transfer from it lasts as long as a test needs.
+      if (entry.slow) {
+        let sent = 0;
+        const timer = setInterval(() => sent < data.length ? response.write(data.subarray(sent, ++sent)) : response.end(), entry.slow);
+        response.on('close', () => clearInterval(timer));
+        return;
+      }
       response.end(data);
     });
     await new Promise((resolve, reject) => {

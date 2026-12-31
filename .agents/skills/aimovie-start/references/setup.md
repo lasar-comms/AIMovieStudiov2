@@ -46,7 +46,7 @@ Start the accepted download and report progress at least every minute while it i
 | `answer` | Record the director’s exact answer as JSON. |
 | `consent` | Record the director’s exact agreement as JSON. |
 | `download list --model M` | Prepare the download offer of one starter model. |
-| `download start` | Start or resume the agreed download. |
+| `download start` | Start an agreed download, queue it behind the current one, or resume a download that broke off. |
 | `download status` | Read download progress. |
 | `download stop` | Pause the download and keep received bytes. |
 | `compare [--model M]` | Compare existing model files. |
@@ -72,7 +72,8 @@ Here `M` is `image` or `video`. Send one object on stdin to `answer` with `answe
 | `answer.not_asked` | This answer no longer matches an open question. |
 | `consent.offer_changed` | Show the current offer and ask again. |
 | `consent.required` | Show the exact new offer and ask for agreement. |
-| `download.not_enough_space` | State how much space is missing. |
+| `download.ask_director` | The director decides whether this download goes on. Give the reason from `details.reason` in plain words and ask. Nothing was changed. |
+| `download.not_enough_space` | State how much space is missing. This also covers a second download that does not fit together with the first. It was not queued. |
 | `download.file_blocked` | Explain the source restriction and how to proceed with the other model. |
 | `download.destination_unknown` | The model folder could not be identified. |
 | `download.start_failed` | The background download did not start. Check the reported log. |

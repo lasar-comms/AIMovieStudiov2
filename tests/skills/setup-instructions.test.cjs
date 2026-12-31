@@ -15,8 +15,11 @@ const section = (body, heading) => body.split('\n' + heading)[1].split(/^## /m)[
 const guided = section(read(path.join(repo, 'docs/features/aimovie-guided-project/contracts/cli.md')), '## 2. Studio check');
 const compatibility = read(path.join(repo, 'docs/features/aimovie-guided-project/contracts/cli.md')).split('**Removed from `setup.cjs`:**')[1].split('\n')[0];
 const removed = [...compatibility.matchAll(/`([a-z]+\.[a-z_]+)`/g)].map((match) => match[1]);
+// The thrifty agent adds the queue, the resume, and their codes.
+const downloads = section(read(path.join(repo, 'docs/features/aimovie-thrifty-agent/contracts/cli.md')), '## 2. Model downloads');
 const isCode = (row) => /^[a-z]+\.[a-z_]+$/.test(row);
-const codes = [...new Set([...rows(contract.split('## 10. Error codes')[1].split('## 11.')[0]), ...rows(guided.split('### `answer`')[1]).filter(isCode)])]
+const codes = [...new Set([...rows(contract.split('## 10. Error codes')[1].split('## 11.')[0]), ...rows(guided.split('### `answer`')[1]).filter(isCode),
+  ...rows(downloads.split('### `download start`')[1].split('### ')[0]).filter(isCode)])]
   .filter((code) => !removed.includes(code));
 
 test('every contract command is documented and recognized by the CLI', (t) => {
