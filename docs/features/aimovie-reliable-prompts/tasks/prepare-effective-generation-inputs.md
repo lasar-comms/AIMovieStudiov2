@@ -9,8 +9,8 @@ files_hint: ["backend/core/logic/generation_preparation.py", "backend/core/logic
 owner: "<TBD lead>"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 dod: "Preparation tests check style precedence, exact protected literal restoration, allowed no-look input and both foreign-source branches, with safe failure and zero provider submissions."
 file: "docs/features/aimovie-reliable-prompts/tasks/prepare-effective-generation-inputs.md"
 ---

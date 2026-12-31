@@ -49,6 +49,11 @@ def _foreign_fragment(text: str) -> str | None:
     return None
 
 
+def strip_name_marks(text: str) -> str:
+    """Remove the <name> marks, which are only for the language check."""
+    return _NAME.sub(lambda match: match[1], text)
+
+
 def english_prompt(text: str, names: Iterable[str] = ()) -> str:
     """Return the text for a local model, or refuse it when its instructions are not in English.
 
@@ -61,4 +66,4 @@ def english_prompt(text: str, names: Iterable[str] = ()) -> str:
     fragment = _foreign_fragment(instructions)
     if fragment:
         raise PromptLanguageError(fragment)
-    return _NAME.sub(lambda match: match[1], text)
+    return strip_name_marks(text)

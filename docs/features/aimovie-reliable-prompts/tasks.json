@@ -156,7 +156,7 @@
         "backend/tests/test_generation_preparation.py"
       ],
       "file": "docs/features/aimovie-reliable-prompts/tasks/prepare-effective-generation-inputs.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T8",

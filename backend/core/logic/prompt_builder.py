@@ -343,6 +343,38 @@ def build_prompt(
     )
 
 
+# --- Approved film look ---
+
+_LOOK_PRECEDENCE = (
+    "This visual style takes precedence over any other style wording. Keep the subjects and the action as described."
+)
+
+
+def apply_look(prompt: str, look: str) -> str:
+    """Add the approved look at the end, so that camera tags stay first."""
+    look = look.strip()
+    style = f"{look if look[-1] in '.!?' else look + '.'} {_LOOK_PRECEDENCE}"
+    if "detailed_description:\n" in prompt:  # The sections of an H3 prompt.
+        return f"{prompt}\n\nvisual_style:\n{style}"
+    return f"{prompt}\n\nVisual style: {style}"
+
+
+def allow_look(negative_prompt: Optional[str], look: str) -> Optional[str]:
+    """Drop negative terms that the approved look asks for."""
+    if not negative_prompt:
+        return negative_prompt
+
+    def wanted(term: str) -> bool:
+        found = re.search(rf"(?<!\w){re.escape(term)}(?!\w)", look, re.IGNORECASE) if term else None
+        # In "no text" the look forbids the term too.
+        before = re.split(r"[,.;:]", look[:found.start()])[-1] if found else ""
+        return bool(found) and not re.search(r"\b(?:no|not|without|avoid|never)\b", before, re.IGNORECASE)
+
+    terms = [term.strip() for term in negative_prompt.split(",")]
+    kept = [term for term in terms if not wanted(term)]
+    return negative_prompt if len(kept) == len(terms) else ", ".join(kept)
+
+
 # --- Dialogue Tag Parsing (for H3) ---
 
 _DIALOGUE_TAG_RE = re.compile(r"@(\w[\w\s]*?)\s+says:\s*(.+?)(?=@\w[\w\s]*?\s+says:|$)", re.DOTALL)
