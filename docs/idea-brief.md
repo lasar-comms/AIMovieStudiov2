@@ -28,6 +28,8 @@ Added by the owner the same day:
 
 > Також правка - всі промпти які переда.тсья у локальні моделі мають бути англійською. Комунікація з юзером його мовою. Все інше - інгліш
 
+> Також потрібно додати окремий скіл який перевірятиме консистентність (до найменших деталей) або етап із субагентом
+
 ## 2. Problem
 
 - One project is one video product. A project made of several episodes has nowhere to keep a shared look, references, and materials (owner-reported; source-verified, see §6).
@@ -102,6 +104,7 @@ Owner decisions (2026-12-31):
   - F2. The agent neither searches for nor opens media outside the project. It works only with the project's media and what the director provided.
   - F3. Generated images and takes are checked for quality before the director sees them, including physics: weight, contact with the ground, and scale. This holds for animation too.
   - F4. Everything sent to local models as a prompt is in English. The agent talks to the director in the director's language. Everything else is in English.
+  - F5. Images are checked for consistency down to the smallest details: frames and takes are compared with each other and with the references (faces, hair, clothes, props, place, light, colors, and the position of objects). F3 looks at one image alone; this compares several. It is a separate skill or a stage with a subagent; which one is open.
 - The approved look is applied to generation automatically, first in every film and then in series.
 
 Split and order accepted by the owner on 2026-12-31. `docs/roadmap.md` holds the steps, which refine these parts: (1) fixes to the existing skills; (2) the adaptive film brief, stage documents and handoffs, and reviews, for every film; (3) series and the shared library in the studio; (4) leading a series through the skills, with its own reviews.
@@ -118,10 +121,11 @@ Next action: specify the first step of `docs/roadmap.md`.
 
 ## 8. Open questions
 
-- Which other fixes do the existing skills need? F1 to F4 are recorded. Consequence: later problems become new steps | nonblocking | add them to `docs/roadmap.md` | neskor
+- Which other fixes do the existing skills need? F1 to F5 are recorded. Consequence: later problems become new steps | nonblocking | add them to `docs/roadmap.md` | neskor
 - Who checks single frames and takes, the main agent or a subagent? Consequence: tokens against independence, and an agent sees only still frames of a video | nonblocking for the roadmap | try both on real images, including the drone | neskor
 - Which language do stage documents and spoken lines use? Consequence: F4 says everything but conversation is English, while the director reads the documents and a film's dialogue has its own language | nonblocking for the roadmap | proposed: documents in the director's language, dialogue in the film's language; ask the owner | neskor
-- Is F2 held by instructions alone or also by a technical check? Consequence: the first live test showed that an agent can drift from instructions | nonblocking for the roadmap | settle in the specification | neskor
+- Is F2 held by instructions alone or also by a technical check? | resolved 2026-12-31: by both, see the [specification](./features/aimovie-thrifty-agent/spec.md) | neskor
+- Is the consistency check (F5) a separate skill or a stage with a subagent? Consequence: when it runs and how many tokens it costs | nonblocking for the roadmap | settle in the specification of its step | neskor
 - Is the proposed split accepted? | resolved 2026-12-31: yes, with a quality check and automatic look added | neskor
 - Do music, intro, and the film's models belong to the shared materials? Consequence: what an episode takes from its series; today models are chosen per film | nonblocking for the roadmap | settle in the specification | neskor
 - How does an existing film become an episode? Consequence: whether finished work can start a series | nonblocking for the roadmap | settle in the specification | neskor
