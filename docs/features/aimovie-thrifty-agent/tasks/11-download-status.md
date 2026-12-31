@@ -9,8 +9,8 @@ files_hint: [".agents/skills/aimovie-start/scripts/setup.cjs", "tests/skills/set
 owner: "neskor"
 estimate: "M"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T11 — Show news, the next move, and the queue of downloads

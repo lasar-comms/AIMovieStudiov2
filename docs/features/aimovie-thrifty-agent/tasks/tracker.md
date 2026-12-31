@@ -18,7 +18,7 @@
 | [T8](./08-turn-on-check.md) | Turn the media check on and prove its limits | wiring | neskor | M | T7 | done | COMMIT |
 | [T9](./09-download-facts.md) | Store the queue and the facts for resuming, and work out the next move | domain | neskor | M | — | done | COMMIT |
 | [T10](./10-next-in-queue.md) | Let the background process take the waiting download | infra | neskor | M | T9 | done | COMMIT |
-| [T11](./11-download-status.md) | Show news, the next move, and the queue of downloads | app | neskor | M | T9 | todo | — |
+| [T11](./11-download-status.md) | Show news, the next move, and the queue of downloads | app | neskor | M | T9 | done | COMMIT |
 | [T12](./12-download-start.md) | Start, queue, or resume a download under the consent already given | app | neskor | M | T10, T11 | todo | — |
 | [T13](./13-directors-answer.md) | Carry out the director's answer about a download | app | neskor | M | T12 | todo | — |
 | [T14](./14-waiting-work.md) | Say how much is left when work waits for a model | ports | neskor | S | T11 | todo | — |

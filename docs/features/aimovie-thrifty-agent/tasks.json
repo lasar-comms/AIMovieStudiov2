@@ -214,7 +214,7 @@
         "tests/skills/setup-download-status.test.cjs"
       ],
       "file": "docs/features/aimovie-thrifty-agent/tasks/11-download-status.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T12",

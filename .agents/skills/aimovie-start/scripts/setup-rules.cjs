@@ -572,7 +572,7 @@ function downloadSpace(items) {
   });
 }
 
-Object.assign(module.exports, { storeOffer, acceptOffer, matchConsent, downloadSelection, downloadSpace });
+Object.assign(module.exports, { changedFields, storeOffer, acceptOffer, matchConsent, downloadSelection, downloadSpace });
 
 const consentOf = (record, { consentId }) => record.consents.find(({ id }) => id === consentId);
 
