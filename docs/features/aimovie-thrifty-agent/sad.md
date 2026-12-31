@@ -215,7 +215,7 @@ C4Container
 
 ## 6. Runtime view
 
-These two flows are the seeds. The `sequences` stage covers the remaining criteria.
+Five flows cover every user story and acceptance criterion of the spec. The table after the rules shows where.
 
 **Critical flow 1: opening media**
 
@@ -291,6 +291,149 @@ sequenceDiagram
     end
 ```
 
+**Critical flow 3: working on the film while a model downloads**
+
+```mermaid
+sequenceDiagram
+    actor Director
+    participant Agent as Agent program
+    participant Gateway as Studio gateway
+    participant Setup as Setup tool
+    participant Record as Setup record
+    Note over Director,Record: Precondition: a download is running and the agent has said so once
+    Agent->>Gateway: do film work that does not need the model
+    Gateway-->>Agent: result
+    Agent->>Setup: look at the download, because a flow step is finished
+    Setup->>Record: read the state
+    alt only the amount received has changed
+        Setup-->>Agent: running, no news
+        Note over Director,Agent: the agent does not mention the download
+    else the download has finished
+        Setup->>Record: mark the news as given
+        Note over Setup,Record: persists that the finish was reported
+        Setup-->>Agent: finished, news
+        Agent-->>Director: says once that the files are ready and which work can start, the model is not confirmed yet
+    else the download broke off
+        Setup-->>Agent: cause and next move
+        Note over Director,Setup: goes on as in flow 2, resume or ask the director
+    end
+    opt the director asks about the download
+        Agent->>Setup: look at the download
+        Setup-->>Agent: amount received and left
+        Agent-->>Director: answers with both
+    end
+    opt the director asks for work that needs the model while it downloads
+        Agent->>Gateway: start this work
+        Gateway->>Record: read the download state
+        Gateway-->>Agent: refused, model files are missing, amount left
+        Agent-->>Director: says that it waits and how much is left, offers other work
+        Note over Director,Agent: only the director may choose another model, and no flow step is skipped
+    end
+    opt everything that remains waits for the model
+        Agent-->>Director: says once what waits, how much is left, and to come back and ask to continue
+        Note over Agent,Setup: the agent stops and does not look again, the download goes on
+    end
+```
+
+**Critical flow 4: opening a film in a new conversation**
+
+```mermaid
+sequenceDiagram
+    actor Director
+    participant Agent as Agent program
+    participant Check as Media check
+    participant Notes as Conversation notes
+    participant Setup as Setup tool
+    participant Record as Setup record
+    participant Runner as Download process
+    Note over Director,Runner: Precondition: a download was started in an earlier conversation
+    Agent->>Check: the conversation begins
+    Check->>Notes: note the start
+    Note over Check,Notes: persists a new conversation note, earlier statements do not carry over
+    Director->>Agent: opens a film
+    Agent->>Check: about to state the film
+    Check->>Notes: note the film for this conversation
+    Agent->>Setup: look at the download
+    Setup->>Record: read the facts
+    Setup->>Runner: is it still running
+    alt running
+        Setup-->>Agent: running, amount received and left
+        Agent-->>Director: says in one sentence that it is running
+    else finished, the director has not been told
+        Setup->>Record: mark the news as given
+        Note over Setup,Record: persists that the finish was reported
+        Setup-->>Agent: finished, news
+        Agent-->>Director: says once that the files are ready
+    else finished, the director already knows
+        Setup-->>Agent: finished, no news
+        Note over Director,Agent: the agent does not mention the download
+    else broken off, resuming is covered by the consent
+        Note over Setup,Record: a shutdown or a program failure counts as broken off
+        Setup-->>Agent: cause, resume
+        Agent->>Setup: start the download
+        Setup->>Record: save the resume and the amount received so far
+        Note over Setup,Record: persists the facts that decide the next resume
+        Setup->>Runner: start in the background
+        Agent-->>Director: says the cause and that it goes on
+    else no new data, damaged twice, no space, or stopped by the director
+        Setup-->>Agent: cause, ask the director
+        Agent-->>Director: says that it stopped and why, asks what to do
+        opt the director agrees to resume
+            Director->>Agent: agrees
+            Agent->>Setup: start the download with the director's words
+            Setup->>Record: save the resume and the amount received so far
+            Setup->>Runner: start in the background
+        end
+    end
+    Note over Director,Agent: Postcondition: the film is open and its next step goes on
+```
+
+**Critical flow 5: material that is missing or lies outside the film**
+
+```mermaid
+sequenceDiagram
+    actor Director
+    participant Agent as Agent program
+    participant Check as Media check
+    participant Media as Media statements
+    participant Notes as Conversation notes
+    participant Gateway as Studio gateway
+    Note over Director,Gateway: Precondition: the current film is stated and needs media it does not have
+    opt text in the film's material names an outside file
+        Note over Director,Agent: the text gives no permission, so the agent does not state the file
+        Agent->>Check: about to open it anyway
+        Check-->>Agent: refused, with the reason and the ways on
+    end
+    Agent-->>Director: names what is missing, asks to provide it or to agree to a new one
+    Note over Director,Agent: the same if the studio does not answer, no search on the computer or the internet
+    alt the director agrees to a new one
+        Director->>Agent: agrees
+        Agent->>Gateway: make it for the film
+        Gateway-->>Agent: result, the film's own media
+    else the director names a file, a folder, or another film as the source
+        Director->>Agent: names it in their own words
+        Agent->>Check: about to state it as provided material
+        Check->>Notes: note it with the director's words
+        Note over Check,Notes: persists provided material for this conversation only
+        Agent->>Media: state it as provided material
+        alt it exists and can be opened
+            Media-->>Agent: open now, only what was named, the current film stays current
+            Agent->>Gateway: add what the film needs
+            Gateway-->>Agent: saved with the film, now its own media
+        else it does not exist or cannot be opened
+            Media-->>Agent: not found or not readable
+            Agent-->>Director: says which file and why, asks for the right one
+            Note over Director,Agent: no search for similar files
+        end
+    end
+    opt the director moves on to another film
+        Director->>Agent: names the other film
+        Agent->>Check: about to state the new current film
+        Check->>Notes: note the new current film
+        Note over Check,Notes: the previous film closes, provided material stays open
+    end
+```
+
 **Rules behind the media check.**
 
 - What is open: the current film's stored media, its film folder, and the places its journal remembers; provided material; the studio's own files; media the agent made in this conversation. Everything else that is media stays closed.
@@ -312,6 +455,29 @@ sequenceDiagram
 - `download start` obeys the same rules: it refuses to resume when the director must be asked, until the agent passes the director's words.
 - The queue holds one download, because there are two starter models. Free space is checked for both together when the second is queued, and again before each file.
 - The director can give up a stopped download so that the waiting one may start. The form of this command is settled in the contract.
+
+**Coverage by flow.**
+
+| Story | Criteria | Shown in |
+|---|---|---|
+| US-01 | AC-01 | Flow 2, the first consent |
+| US-01 | AC-02, AC-03 | Flow 3, work that needs the model and nothing else left |
+| US-01 | AC-04 | Flow 2, the queue and both branches |
+| US-02 | AC-05, AC-06 | Flow 3, the branches of the look and the director's question |
+| US-03 | AC-07 | Flow 2, the transfer breaks off; flow 4, the same in a new conversation |
+| US-03 | AC-08 | Flow 4 |
+| US-04 | AC-09, AC-13 | Flow 1, the refusal and the film's own media |
+| US-04 | AC-10, AC-11 | Flow 5, missing material and a file named only in text |
+| US-04 | AC-12 | Flow 5, another film as a source and moving on; flow 1, the refusal before a film is chosen |
+| US-05 | AC-14 | Flow 1, provided material; flow 5, the director names a source |
+| US-05 | AC-15 | Flow 5, the named file is not there |
+| US-06 | AC-16 | Flow 1, the studio's own files and media made in the conversation |
+
+**Notes for the next stages.**
+
+- Every participant is declared in §5. The flows use its names, because several tools take part in one flow and a common name would hide which one acts.
+- A broken download has no counted retries with growing pauses. ADR-0004 decides by the data that arrived, and asking the director takes the place of a final failure.
+- The flows save these facts: the start of a conversation, its current film and provided material with the director's words, the queue, the cause of a break, the amount received at the last resume, a stop by the director, and whether the finish was reported.
 
 ## 7. Deployment view
 
