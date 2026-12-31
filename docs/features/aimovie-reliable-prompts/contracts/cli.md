@@ -31,7 +31,7 @@ Example continued-status input to `resume --once`
 Example existing gateway error shape for failed preparation
 
 ```json
-{"code":"studio.request_failed","message":"Instructions for a local model must be in English. Translate these words and generate again: туман над річкою","details":{"status":422}}
+{"code":"studio.request_failed","message":"Generation did not start. Instructions for a local model must be in English. Translate these words and generate again: туман над річкою. Correct the request, then repeat the same command and model.","details":{"status":422,"reason":"generation.prompt_preparation_failed"}}
 ```
 
 ## Guided look approval

@@ -368,7 +368,7 @@ async function startFakeStudio({ drivers = {}, comfyConfig = {}, engine: withEng
     } catch (error) {
       response.statusCode = error.status ?? 500;
       response.setHeader('Content-Type', 'application/json');
-      response.end(JSON.stringify({ detail: error.message }));
+      response.end(JSON.stringify({ detail: error.message, ...error.fields }));
     }
   });
 

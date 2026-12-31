@@ -129,9 +129,26 @@ async function request(url, init = {}) {
   }
   if (!response.ok) {
     const error = await response.text();
+    const refused = refusedPreparation(error);
+    if (refused) {
+      throw new journal.JournalError('studio.request_failed',
+        clean(refused.message.slice(0, 1500)).replace(/[.\s]*$/, '. ') + 'Correct the request, then repeat the same command and model.',
+        { status: response.status, reason: refused.code }, 1);
+    }
     throw new journal.JournalError('studio.request_failed', 'HTTP ' + response.status + ' ' + clean(error.slice(0,1500)), { status: response.status }, 1);
   }
   return response;
+}
+// The studio explains why a generation did not start in a form that is safe to show.
+const preparationRefusals = ['generation.prompt_preparation_failed', 'generation.look_source_rejected',
+  'generation.invalid_request', 'generation.not_found'];
+function refusedPreparation(text) {
+  try {
+    const { code, message } = JSON.parse(text);
+    return preparationRefusals.includes(code) && typeof message === 'string' ? { code, message } : null;
+  } catch {
+    return null;
+  }
 }
 async function discover() {
   const spec = flags.offline ? require('../references/openapi.json') :
@@ -1330,7 +1347,9 @@ async function call(name, args = {}, internal = {}) {
     body = query.reference_image_paths;
     delete query.reference_image_paths;
   }
-  if (args.project_id) {
+  // A picture for the library is not part of the film yet, so the studio must not add the look to it.
+  const forLibrary = name === 'generate_image' && (flags.for ?? (internal.record?.save && 'reference')) === 'reference';
+  if (args.project_id && !forLibrary) {
     const target = pathParams.some(p => p.name === 'project_id') ? params :
       queryParams.some(p => p.name === 'project_id') ? query :
       fields?.project_id && op.type === 'multipart/form-data' ? form :

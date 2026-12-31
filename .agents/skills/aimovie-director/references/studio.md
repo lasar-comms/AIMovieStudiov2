@@ -52,7 +52,7 @@ The warning compares only the horizontal angles of two shots, measured around th
 
 Local models follow English instructions. Translate the director's idea yourself and keep talking to the director in their language.
 
-- Write in English: prompts, negative prompts, keyframe prompts, and the scene `description`, because the studio adds it to prompts. If an older scene has a description in another language, offer to replace it with an English one before generating.
+- Write in English: prompts, negative prompts, keyframe prompts, and the `description` of scenes and library assets, because the studio adds them to prompts. If an older description is in another language, offer to replace it with an English one before generating.
 - Keep in the film's language, word for word: spoken lines and text visible in the frame, both in double quotation marks, for example `The sign reads "ВИХІД"`.
 - Write names exactly as in the library.
 - Tell the director the meaning of the prompt in their language when they ask what was sent.

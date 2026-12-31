@@ -566,7 +566,7 @@ No input. Output is unchanged: `{"reused", "health", "pid", "log"}`. It starts o
 | `export.mismatch` | 1 | The file differs from the edit |
 | `journal.not_recorded` | 1 | The studio made the change, but the journal could not verify or record it. `details.operation`, `details.object`. Check the film before repeating |
 | `studio.unavailable` | 1 | The studio does not respond |
-| `studio.request_failed` | 1 | The studio refused a request. `details.status` |
+| `studio.request_failed` | 1 | The studio refused a request. `details.status`. For a generation that did not start, `details.reason` is `generation.prompt_preparation_failed`, `generation.look_source_rejected`, `generation.invalid_request` or `generation.not_found`, and the message gives the reason and the next step |
 | `studio.unexpected_service` | 2 | Another program answers instead of the studio |
 | `studio.part_missing` | 2 | A required part is missing |
 | `studio.start_failed` | 1 | The studio did not start |

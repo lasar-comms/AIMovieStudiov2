@@ -9,8 +9,8 @@ files_hint: [".agents/skills/aimovie-cli/scripts/studio.cjs", ".agents/skills/ai
 owner: "<TBD lead>"
 estimate: "7h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 dod: "Gateway CLI tests cover film-bound and standalone admissions, original-job resume and safe preparation failures with the selected model and existing exit behavior."
 file: "docs/features/aimovie-reliable-prompts/tasks/forward-cli-generation-context.md"
 ---

@@ -429,7 +429,7 @@
         "tests/skills/gateway-generation-context.test.cjs"
       ],
       "file": "docs/features/aimovie-reliable-prompts/tasks/forward-cli-generation-context.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T19",
