@@ -21,7 +21,7 @@ const { loadStudio, edit, sample, catalog } = require('./editor.cjs');
 const {storyboard} = require('./storyboard.cjs');
 const usage = [
   'studio.cjs models | films | project | review | confirm | overview | link | duplicate | breakdown | regenerate | shot | clip',
-  'studio.cjs intake | match | storyboard-answer | no-references',
+  'studio.cjs intake | match | storyboard-answer | no-references | sync-look',
   'studio.cjs export check | export film | export draft | export edl | export xml',
   'studio.cjs routes [filter] | schema OP | call OP | job OP | resume | finish',
   'studio.cjs timeline | previs | sample | capture | presets | download | health',
@@ -38,6 +38,7 @@ const usage = [
   'Work: --session NAME (or AIMOVIE_SESSION) --step ID, or --step none for work outside the plan',
   'match: {project_id, scenes:[{plan_scene_id, scene_id}], references:[{plan_reference_id, asset_id}]}',
   'storyboard-answer: {project_id, scene_id, version, approved, words}. no-references: {project_id, scene_id, words}',
+  'sync-look: {project_id}. Sends the look of the approved idea again. A review does it too.',
   'intake: {project_id, answers:[{flow_step, scene:{scene_id}, answer:"skip|now|finished", extent, ...}], words}',
   'Plan: --plan-scene ID or --plan-reference ID when saving a scene or library item, or none for work outside the plan',
   'models: {project_id, kind}, both optional. Model of one result: the field of the operation, or --model ID',
@@ -57,7 +58,7 @@ const inputFields = {
   timeline: ['actions'], previs: ['actions'], sample: ['actions', 'frame'], capture: ['actions'],
   intake: ['answers', 'words'], match: ['scenes', 'references'], 'no-references': ['scene_id', 'words'],
   'storyboard-answer': ['scene_id', 'version', 'approved', 'words'],
-  models: ['kind'], films: [], project: ['name', 'description', 'key', 'revision', 'words'],
+  models: ['kind'], films: [], 'sync-look': [], project: ['name', 'description', 'key', 'revision', 'words'],
   presets: ['section', 'angle', 'next_angle', 'used'], download: ['url'], routes: [], schema: [], health: [],
 };
 const options = Object.fromEntries(['input','json','project','base','out','timeout','interval','session','step','for','scene',
@@ -2495,6 +2496,39 @@ async function reviewReservation(args, data) {
   return { finding, saved, ...summary };
 }
 
+const shownLook = ({ approvalRevision, syncStatus }) => ({ approvalRevision, syncStatus });
+
+// Makes the look of the approved idea effective in the studio. A failure leaves it pending, never lost.
+async function sendLook(project, data) {
+  const look = data?.flow?.idea?.lookApproval;
+  if (look?.syncStatus !== 'pending') return look ? shownLook(look) : null;
+  const { approvalRevision, lookText } = look;
+  let { legacyInstanceId } = look;
+  try {
+    const target = { project_id: project.projectId };
+    if (!project.createdAt && !legacyInstanceId) {
+      // The journal of an undated film exists only after the director confirmed which film it is.
+      ({ legacy_instance_id: legacyInstanceId } = await call('bind_approved_look',
+        { ...target, body: { confirmed: true } }, { skipGuard: true }));
+      journal.recordLook({ key: data.key, approvalRevision, legacyInstanceId });
+    }
+    const answer = await call('sync_approved_look', { ...target, body: { approval_revision: approvalRevision, look_text: lookText,
+      ...(project.createdAt ? { project_created_at: project.createdAt } : { legacy_instance_id: legacyInstanceId }) } }, { skipGuard: true });
+    if (answer.approval_revision === approvalRevision) {
+      journal.recordLook({ key: data.key, approvalRevision, confirmed: true });
+    }
+  } catch (error) {
+    if (!/^studio\.|^journal\.locked$|^operation\./.test(error.code)) throw error;
+    return { ...shownLook(look), reason: { code: error.code, ...(error.details?.status ? { status: error.details.status } : {}) } };
+  }
+  return shownLook(journal.read(data.key).flow.idea.lookApproval);
+}
+
+async function syncLook(args) {
+  const { project, data } = await activeFilm(args.project_id);
+  return { look: await sendLook(project, data) };
+}
+
 async function reviewFilm(args) {
   check(args.key || args.project_id, 'Provide the film project ID or journal key');
   const known = args.key ? journal.read(args.key) : null;
@@ -2524,6 +2558,8 @@ async function reviewFilm(args) {
         { project, candidates: [{ key: known.key, name: known.name, projectId: known.projectId, createdAt: known.createdAt }] });
     }
     if (args.reservation_id) return reviewReservation(args, data);
+    const look = await sendLook(project, data);
+    if (look) data = journal.read(data.key);
     const [facts, models] = await Promise.all([readFacts(project, data), filmModels(data)]);
     data = saveMatches(data, facts.matched);
     const answers = new Map((data?.shots ?? []).map(({ id, approvedTakes = [], declinedTakes = [] }) =>
@@ -2550,7 +2586,7 @@ async function reviewFilm(args) {
     const updated = journal.recordReview({ key: data.key, revision: data.revision, differences, descriptions,
       position: inFlow(data) ? shownPosition(state) : undefined, storyboards,
       sceneHistory: !data.plan?.scenes ? { scenes: facts.studio.scenes, replacedSceneIds: state.replaced } : undefined });
-    return { ...reviewSummary(updated.data, 'available', differences, takes), ...summary };
+    return { ...reviewSummary(updated.data, 'available', differences, takes), ...summary, ...(look ? { look } : {}) };
   } catch (error) {
     if (error.code !== 'studio.unavailable' || args.reservation_id) throw error;
     return reviewOffline(known ?? offlineJournal(projectId));
@@ -3021,6 +3057,7 @@ async function main() {
   }
   if (command === 'models') return print(await listModels(args));
   if (command === 'intake') return print(await takeInFilm(args));
+  if (command === 'sync-look') return print(await syncLook(args));
   if (command === 'match') return printWork(await matchPlan(args));
   if (command === 'storyboard-answer') return printWork(await answerStoryboard(args));
   if (command === 'no-references') return printWork(await answerNoReferences(args));

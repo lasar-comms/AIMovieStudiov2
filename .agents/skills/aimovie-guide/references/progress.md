@@ -5,7 +5,7 @@ Run `node ./.agents/skills/aimovie-guide/scripts/progress.cjs list` from the rep
 | Command | Input and use |
 | --- | --- |
 | `save` | `key`, `revision`, `source`, `note`, and `changes`. Use for facts outside the plan, including the film name, goal, or blockers. A new film is created with `studio.cjs project`, not here. |
-| `approve-idea` | `key`, `revision`, `description`, and `words`. The description covers the film and its look. |
+| `approve-idea` | `key`, `revision`, `description`, and `words`. The description covers the film and its look. Add `lookText` with the exact visual text that the director approved. See [the look](#the-look). |
 | `draft` | `key`, `revision`, `note`, `models`, and the complete ordered `scenes`, `references`, and `steps`. Use temporary names for new entries and permanent IDs for existing ones. A list you leave out is taken from the approved plan. |
 | `approve`, `reject` | `key`, `revision`, and `words`. Apply or decline the pending draft after the director answers. |
 | `model` | `key`, `revision`, `kind`, `modelId`, and `words`. Records a model of the film for one kind of work, without a new plan approval. A model for one result only is named in that call instead. |
@@ -81,3 +81,13 @@ An agent may open images, video, and sound of the current film, what the directo
 - When the director asks you to search the internet, a file downloaded in this conversation is open and needs no statement.
 - For work on the studio itself, state no film. State media that the maintainer names as material.
 - `open` in the answer shows what is open now. If `noted` is `false`, repeat the statement once. If it stays `false`, the check does not run here: tell the director once, in Codex with the advice to review the hooks with `/hooks`, and keep to these limits yourself.
+
+## The look
+
+The studio adds the approved look to every frame and clip of the film, so the director never repeats it.
+
+- Write `lookText` in English, because local models follow only English. Describe light, colour, texture, and camera feel. Leave out the plot, characters, and places.
+- Before saving, tell the director in their language what the text says and get their agreement to it. Do not take the text from a longer description without asking.
+- The result shows `look`. `confirmed` means that the studio uses it. `pending` means that the approval is saved here, but the studio still uses the earlier look, or none. Run `review` or `studio.cjs sync-look --project P` to send it again, and tell the director if it stays pending.
+- With the reason status 409, the studio project or a newer approval does not match this journal. Check with the director which film this is, then approve the look again.
+- An idea approved without `lookText` keeps the earlier look. If `look` is missing in `review`, the film has none. Generation still works, so offer to write the look once and go on if the director does not want it.

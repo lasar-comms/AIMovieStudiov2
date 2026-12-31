@@ -12,7 +12,7 @@ The implement stage updates **Status** and **Step** as tasks progress. Status va
 | T6 | [Expose ComfyUI video text and enhancement before submission](./adapt-comfy-video-drivers.md) | infra | TBD lead | 8h | T5 | done | COMMIT |
 | T7 | [Compose and freeze authoritative generation inputs](./prepare-effective-generation-inputs.md) | app | TBD lead | 8h | T2, T3, T4 | todo | — |
 | T8 | [Expose project-scoped approval synchronisation](./expose-look-sync.md) | ports | TBD lead | 5h | T2 | done | COMMIT |
-| T9 | [Synchronise guided approval through the gateway](./sync-guided-approval.md) | ports | TBD lead | 8h | T8 | todo | — |
+| T9 | [Synchronise guided approval through the gateway](./sync-guided-approval.md) | ports | TBD lead | 8h | T8 | done | COMMIT |
 | T10 | [Prepare frame, regeneration and variation submissions](./admit-frames-and-variations.md) | ports | TBD lead | 6h | T5, T7 | todo | — |
 | T11 | [Preflight all model-backed angle variants](./admit-camera-angle-batches.md) | ports | TBD lead | 5h | T10 | todo | — |
 | T12 | [Prepare clip generation and retake submissions](./admit-clips-and-retakes.md) | ports | TBD lead | 6h | T6, T7 | todo | — |

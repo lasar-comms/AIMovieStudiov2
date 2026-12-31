@@ -204,7 +204,7 @@
         "tests/skills/look-approval.test.cjs"
       ],
       "file": "docs/features/aimovie-reliable-prompts/tasks/sync-guided-approval.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T10",

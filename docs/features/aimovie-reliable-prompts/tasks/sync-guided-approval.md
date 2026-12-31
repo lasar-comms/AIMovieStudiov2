@@ -9,8 +9,8 @@ files_hint: [".agents/skills/aimovie-guide/scripts/progress.cjs", ".agents/skill
 owner: "<TBD lead>"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 dod: "Guided CLI fake-server tests prove pending-before-send, matching confirmation, lost-ack retry, stale acknowledgement safety and exact legacy visual confirmation."
 file: "docs/features/aimovie-reliable-prompts/tasks/sync-guided-approval.md"
 ---
