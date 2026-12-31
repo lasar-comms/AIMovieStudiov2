@@ -144,4 +144,4 @@ No DB changes. The feature stores local JSON files:
 
 ## Decision on the full queue
 
-The contract named no code for resuming a given-up download while another one is unfinished and a third already waits. It is now refused with `download.waits_for_current`, and nothing changes. This is the cautious choice made during implementation. **The owner has not confirmed it yet.**
+The contract named no code for resuming a given-up download while another one is unfinished and a third already waits. It is now refused with `download.waits_for_current`, and nothing changes. The owner confirmed this on 2026-12-31.
