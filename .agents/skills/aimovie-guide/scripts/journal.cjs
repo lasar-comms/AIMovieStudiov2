@@ -82,6 +82,8 @@ function validate(project) {
       && new Set(project.otherFilms.map(({ key }) => key)).size === project.otherFilms.length,
     'Invalid list of other films');
   }
+  checkPart(project, 'savedElsewhere', (files) => everyRow((entry) => text(entry.path) && path.isAbsolute(entry.path)
+    && text(entry.at))(files) && unique(files.map((entry) => entry.path)));
 }
 
 const workKinds = ['image', 'video', 'image_with_references', 'camera_angles', 'image_description',
@@ -274,6 +276,8 @@ function update(input) {
   check(object(input), 'Expected a JSON object');
   const { key, revision, source, note, changes, verified } = input;
   check(['studio', 'local', 'user', 'plan'].includes(source) && text(note), 'Expected source and note');
+  check(!object(changes) || !('savedElsewhere' in changes), 'Only saving a file changes this list',
+    'journal.field_protected', { field: 'savedElsewhere' }, 2);
   check(object(changes) && Object.keys(changes).every(field => fields.includes(field)), 'Unknown field in changes');
   check(verified === undefined || (typeof verified === 'boolean' && source === 'studio'), 'Only studio can verify');
   check(key === undefined || keyPattern.test(key), 'Invalid key');
@@ -1831,11 +1835,21 @@ function withLock(action) {
   }
 }
 
+// Keeps the place of a file that the film saved outside its folder, so that later conversations know it as the film's own.
+function rememberSavedFile(key, file) {
+  const { revision } = changeJournal({ key }, 'save-elsewhere', (data, history, at) => {
+    data.savedElsewhere = [...(data.savedElsewhere ?? []).filter((entry) => entry.path !== file), { path: file, at }];
+    Object.assign(history, { source: 'local', note: 'Saved a file outside the film folder', after: { file } });
+  }, { requireRevision: false });
+  return { key, revision };
+}
+
 function save(input) {
   return withLock(() => update(input));
 }
 
 module.exports = {
+  rememberSavedFile,
   modelsForApproval,
   namedToDo, takeIn, waitsFor, answerScene, linkEntries, linkPlan, recordPlanMatch, openFilm, check, text, namedScene, journalFacts, journalFile: journal, publicReservation, refuseMissing, sameScene, cancelReservation, recordShot, reopenChanged, outsidePlan, workingSteps, JournalError, folder, setupTestProject, read, projects, save, approveIdea, chooseModel, skipSteps, leaveOut, declineTakes, chooseReadyMaterial, changePlan, changeStep, approveTakes, acceptLosses, recordConsent, releaseReservation, linkProject, otherFilm, findFilm,
   buildFingerprint, compareFingerprints, stepChanges, studioTime, invalidateSteps, hashValue, recordStudioChange, confirmJournalSteps, markConfirmed, recordReview,

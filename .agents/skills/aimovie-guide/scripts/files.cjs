@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const setup = require('../../aimovie-start/scripts/setup-rules.cjs');
 const { missingFor } = require('./flow.cjs');
-const { check, folder: progressFolder, journalFacts, journalFile, projects, publicReservation, read, refuseMissing,
+const { check, folder: progressFolder, journalFacts, journalFile, projects, publicReservation, read, refuseMissing, rememberSavedFile,
   setupTestProject, text, withLock } = require('./journal.cjs');
 
 // Working files of a film lie beside its journal, in AIMovieProgress/<key>/files.
@@ -108,6 +108,18 @@ function outputFile(file, key) {
   return filmFile(key, parts);
 }
 
+// Tells the journal of a film about a file that was just written. The file is saved either way, so this never fails.
+function rememberFile(key, file) {
+  if (!text(key)) return { remembered: false };
+  try {
+    const saved = realPath(file);
+    if (isInside(realPath(filmFolder(key).folder), saved)) return { remembered: null };
+    return { remembered: true, ...rememberSavedFile(key, saved) };
+  } catch {
+    return { remembered: false };
+  }
+}
+
 function nameParts(name) {
   const parts = text(name) ? name.split('/') : [];
   // Characters that a file name cannot have on every computer are refused everywhere.
@@ -164,7 +176,8 @@ function saveFile(input) {
   if (useAsked) fs.mkdirSync(path.dirname(file), { recursive: true });
   refuseTaken(file, () => sourceFile ? fs.copyFileSync(sourceFile, file, fs.constants.COPYFILE_EXCL)
     : fs.writeFileSync(file, contents, { flag: 'wx' }));
-  return { file, place: useAsked ? 'asked' : 'film_folder', askedPlaceTracked, usedAtStep };
+  return { file, place: useAsked ? 'asked' : 'film_folder', askedPlaceTracked, usedAtStep,
+    ...(useAsked ? rememberFile(key, file) : { remembered: null }) };
 }
 
 function hashFile(file) {
@@ -334,4 +347,4 @@ async function leaveFiles(input) {
   return { left: files };
 }
 
-module.exports = { findFiles, leaveFiles, moveFiles, outputFile, outputNeedsFilm, removeFolder, saveFile, showFolder };
+module.exports = { findFiles, leaveFiles, moveFiles, outputFile, outputNeedsFilm, rememberFile, removeFolder, saveFile, showFolder };
