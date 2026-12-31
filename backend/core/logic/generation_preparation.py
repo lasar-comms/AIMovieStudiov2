@@ -7,7 +7,7 @@ Text of the film appears in refusals for the director. Do not log it.
 import asyncio
 import json
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -28,6 +28,7 @@ class FilmContext:
     approval_revision: int | None = None
     look_text: str | None = None
     names: frozenset[str] = frozenset()
+    identity: approved_look.ProjectIdentity | None = None
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,10 @@ class PreparedGeneration:
     prompt: PreparedPrompt
     project_id: str | None
     approval_revision: int | None
+
+    def bind(self, **fields) -> "PreparedGeneration":
+        """Set media or a seed that were not known earlier. The text stays."""
+        return replace(self, request=self.request.model_copy(update=fields))
 
     async def submit(self):
         return await self.driver.generate_prepared(self.request, self.prompt)
@@ -85,7 +90,8 @@ async def film_context(
     if project_id is None:
         return FilmContext(names=frozenset(names))
     try:
-        look = (await asyncio.to_thread(approved_look.snapshot, vault, project_id)).effective_look
+        saved = await asyncio.to_thread(approved_look.snapshot, vault, project_id)
+        look = saved.effective_look
         library = _library_names(vault, project_id)
     except approved_look.ApprovedLookError as error:
         if error.code == "project_not_found":
@@ -95,7 +101,17 @@ async def film_context(
         raise preparation_failed("The film’s library could not be read. Try again.") from None
     return FilmContext(
         project_id, look and look.approval_revision, look and look.look_text, frozenset(library.union(names)),
+        saved.identity,
     )
+
+
+async def film_is_current(vault: Path, film: FilmContext) -> bool:
+    """Tell whether the project is still the film of the request, not a new one with the same ID."""
+    try:
+        return (await asyncio.to_thread(approved_look.snapshot, vault, film.project_id)).identity == film.identity
+    except approved_look.ApprovedLookError as error:
+        # An unreadable look does not mean another film.
+        return error.code != "project_not_found"
 
 
 def _checked(text: str | None, film: FilmContext, local: bool, subject: str) -> str | None:

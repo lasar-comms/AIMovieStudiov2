@@ -9,8 +9,8 @@ files_hint: ["backend/api/routes_shots.py", "backend/core/logic/long_take_progre
 owner: "<TBD lead>"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 dod: "Controlled concurrent-poll tests prove one dispatch per attempt, eligible retry with the original text, safe terminal failure and correct ownership of partial results."
 file: "docs/features/aimovie-reliable-prompts/tasks/dispatch-frozen-long-take-units.md"
 ---

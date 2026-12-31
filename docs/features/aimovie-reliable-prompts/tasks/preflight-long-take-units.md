@@ -9,8 +9,8 @@ files_hint: ["backend/api/routes_shots.py", "backend/core/logic/long_take_prepar
 owner: "<TBD lead>"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 dod: "Long-take admission tests show that a late keyframe or segment refusal starts zero jobs and successful preflight freezes each unit including a separate keyframe destination."
 file: "docs/features/aimovie-reliable-prompts/tasks/preflight-long-take-units.md"
 ---

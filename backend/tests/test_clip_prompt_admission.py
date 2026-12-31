@@ -75,4 +75,5 @@ def test_the_scene_and_the_dialogue_are_part_of_the_prepared_text(generation):
 
 def test_the_saved_request_does_not_repeat_the_look(generation):
     assert clip(generation).status_code == 200
-    assert LOOK not in str(routes_shots._video_jobs)
+    [job] = routes_shots._video_jobs.values()
+    assert "rider" in str(job["request"]) and LOOK not in str(job["request"])

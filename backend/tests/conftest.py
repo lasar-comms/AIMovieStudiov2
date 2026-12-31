@@ -107,3 +107,45 @@ def generation(tmp_path, monkeypatch):
         if look:
             studio.approve(project, look)
     return studio
+
+
+@pytest.fixture
+def long_take(generation, monkeypatch):
+    """Long takes with their own keyframe model, and without ffmpeg or downloads."""
+    generation.keyframes = FakeDriver(DriverCategory.LOCAL)
+    monkeypatch.setattr(routes_shots, "get_image_driver", lambda model_id: generation.keyframes)
+    monkeypatch.setattr(routes_shots, "_long_take_jobs", {})
+
+    async def download(project, shot, url, name):
+        return f"/assets/{project}/shots/{shot}/{name}.mp4"
+    monkeypatch.setattr(routes_shots, "_download_video_to_vault", download)
+    monkeypatch.setattr(routes_shots, "_extract_last_frame", lambda *args: False)
+    generation.stitched = []
+
+    def concat(paths, output):
+        generation.stitched.append(list(paths))
+        return True
+    monkeypatch.setattr(routes_shots, "_concat_videos", concat)
+    monkeypatch.setattr(routes_shots.shutil, "copy2", lambda source, target: generation.stitched.append([source]))
+    monkeypatch.setattr(routes_shots, "_resolve_asset_path", lambda path: str(generation.vault / "film"))
+
+    def start(project="film", **fields):
+        return generation.http.post("/api/shots/long-take", json={
+            "project_id": project, "shot_id": f"{project}-1", "prompt": "A rider crosses the square",
+            "model_id": "ltx_video_2_3", "seed": 7,
+            "keyframe_paths": ["/assets/film/a.png", "/assets/film/b.png", "/assets/film/c.png"],
+            "keyframe_prompts": ["", "The rider stops", "The rider turns"], **fields})
+    generation.start = start
+    generation.poll = lambda job_id: generation.http.get(f"/api/shots/long-take/status/{job_id}")
+
+    def finish(driver, number=-1, status=GenerationStatus.COMPLETED):
+        index = range(len(driver.jobs))[number]
+        job_id = f"job-{id(driver)}-{index}"
+        if driver is generation.keyframes:
+            driver.statuses[job_id] = ImageGenerationResponse(
+                job_id=job_id, status=status, image_paths=[f"/assets/generated/{index}.png"])
+        else:
+            driver.statuses[job_id] = VideoGenerationResponse(
+                job_id=job_id, status=status, video_url=f"http://comfy/{index}.mp4", error_message="No memory")
+    generation.finish = finish
+    return generation
