@@ -9,8 +9,8 @@ files_hint: [".agents/hooks/studio-gateway.cjs", ".agents/hooks/command-line.cjs
 owner: "neskor"
 estimate: "S"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T2 — Move the reading of shell commands into a shared module

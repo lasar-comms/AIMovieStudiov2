@@ -36,7 +36,7 @@
         "tests/skills/command-line.test.cjs"
       ],
       "file": "docs/features/aimovie-thrifty-agent/tasks/02-command-reader.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T3",
