@@ -9,8 +9,8 @@ files_hint: ["backend/core/drivers/comfy_video.py", "backend/core/workflows/ltx_
 owner: "<TBD lead>"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 dod: "Video payload fixture tests prove prepared motion, camera, H3 and LTX IA2V text reaches the configured workflow without a later unchecked rewrite."
 file: "docs/features/aimovie-reliable-prompts/tasks/adapt-comfy-video-drivers.md"
 ---

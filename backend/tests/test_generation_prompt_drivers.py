@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from core import workflows
-from core.drivers import comfy_camera, comfy_image, fal_image, fal_video, replicate_driver
+from core.drivers import comfy_camera, comfy_image, comfy_video, fal_image, fal_video, replicate_driver
 from core.drivers.base import GenerationStatus, ImageGenerationRequest, VideoGenerationRequest
 
 
@@ -275,3 +275,83 @@ async def test_depth_angles_stay_textless(comfy, monkeypatch):
     ))
     assert comfy.graphs[0]["2"]["inputs"]["y"] == 6
     assert workflows.instruction_texts(comfy.graphs[0]) == {}
+
+
+@pytest.fixture
+def comfy_clips(monkeypatch):
+    session = ComfySession()
+    monkeypatch.setattr(comfy_video.ComfyVideoDriver, "_get_session", lambda self: session)
+    return session
+
+
+def custom_video_driver(monkeypatch, graph):
+    driver = comfy_video.ComfyVideoDriver(model_id="director_clip")
+    monkeypatch.setattr(driver, "_load_workflow", lambda name: copy.deepcopy(graph))
+    return driver
+
+
+COMFY_VIDEO_SLOTS = [
+    # model, request fields, positive slots, negative slot
+    ("ltx_video_2_3", {}, ["129:128.text"], "129:112.text"),
+    ("ltx_video_2_3", {"mode": "i2v", "first_frame_path": "a.png"}, ["129:128.text"], "129:112.text"),
+    ("ltx_video_2_3", {"mode": "i2v", "first_frame_path": "a.png", "last_frame_path": "b.png"},
+     ["129:128.text"], "129:112.text"),
+    ("ltx_video_2_3", {"mode": "ia2v", "first_frame_path": "a.png", "reference_audio_path": "a.wav"},
+     ["340:319.value"], "340:314.text"),
+    ("minimax_h3", {}, ["104.prompt"], None),
+    ("minimax_h3", {"mode": "r2v", "reference_image_paths": ["a.png"]}, ["138.value", "138.string"], None),
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("model", "fields", "positive", "negative"), COMFY_VIDEO_SLOTS)
+async def test_comfy_video_prepared_text_reaches_the_graph(comfy_clips, capsys, model, fields, positive, negative):
+    driver = comfy_video.ComfyVideoDriver(model_id=model)
+    request = VideoGenerationRequest(
+        prompt="A hound runs", negative_prompt="no bloom",
+        camera_movement={"preset": "pan_left", "speed": "slow"}, **fields,
+    )
+    assert callable(getattr(driver, "prepare_prompt", None)), "ComfyUI video driver must expose its prompt before submission"
+    inputs = await driver.prepare_prompt(request)
+    assert inputs.prompt == "A hound runs, camera pans left at slow speed"
+    assert inputs.negative_prompt == ("no bloom" if negative else None)
+    assert comfy_clips.graphs == []
+
+    prepared = inputs.model_copy(update={"prompt": "Matte film grain. A hound runs. The camera moves left."})
+    result = await driver.generate_prepared(request, prepared)
+    assert result.status == GenerationStatus.PROCESSING
+    expected = {slot: prepared.prompt for slot in positive}
+    if negative:
+        expected[negative] = "no bloom"
+    assert workflows.instruction_texts(comfy_clips.graphs[0]) == expected
+    assert "hound runs" not in capsys.readouterr().out
+
+
+@pytest.mark.asyncio
+async def test_unverified_prompt_enhancement_is_refused(comfy_clips):
+    driver = comfy_video.ComfyVideoDriver()
+    plain = VideoGenerationRequest(prompt="A hound runs", mode="ia2v")
+    enhanced = plain.model_copy(update={"extra_params": {"enhance_prompt": True}})
+    with pytest.raises(workflows.WorkflowTextError, match="enhancement"):
+        await driver.prepare_prompt(enhanced)
+    # The setting cannot be turned on between preparation and submission either.
+    with pytest.raises(workflows.WorkflowTextError):
+        await driver.generate_prepared(enhanced, await driver.prepare_prompt(plain))
+    assert comfy_clips.graphs == []
+
+
+@pytest.mark.asyncio
+async def test_custom_clip_workflow_is_prepared_and_pinned(comfy_clips, monkeypatch):
+    driver = custom_video_driver(monkeypatch, encoder_graph("film, PROMPT_PLACEHOLDER", "blur"))
+    request = VideoGenerationRequest(prompt="A hound runs")
+    inputs = await driver.prepare_prompt(request)
+    assert (inputs.prompt, inputs.fixed_text) == ("film, A hound runs", {"2.text": "blur"})
+    monkeypatch.setattr(driver, "_load_workflow", lambda name: encoder_graph("replaced PROMPT_PLACEHOLDER"))
+    await driver.generate_prepared(request, inputs)
+    assert workflows.instruction_texts(comfy_clips.graphs[0]) == {"1.text": "film, A hound runs", "2.text": "blur"}
+
+
+@pytest.mark.asyncio
+async def test_missing_clip_workflow_is_refused(comfy_clips):
+    with pytest.raises(workflows.WorkflowTextError, match="not found"):
+        await comfy_video.ComfyVideoDriver(model_id="wan_video").prepare_prompt(VideoGenerationRequest(prompt="A hound runs"))

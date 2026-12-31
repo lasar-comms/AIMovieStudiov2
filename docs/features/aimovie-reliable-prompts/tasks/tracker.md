@@ -9,7 +9,7 @@ The implement stage updates **Status** and **Step** as tasks progress. Status va
 | T3 | [Check that local model prompts are in English](./check-prompt-language.md) | infra | TBD lead | 8h | — | done | COMMIT |
 | T4 | [Expose and preserve hosted driver prompt fields](./adapt-hosted-drivers.md) | infra | TBD lead | 6h | T1 | done | COMMIT |
 | T5 | [Expose ComfyUI image and angle text slots](./adapt-comfy-image-drivers.md) | infra | TBD lead | 6h | T4 | done | COMMIT |
-| T6 | [Expose ComfyUI video text and enhancement before submission](./adapt-comfy-video-drivers.md) | infra | TBD lead | 8h | T5 | todo | — |
+| T6 | [Expose ComfyUI video text and enhancement before submission](./adapt-comfy-video-drivers.md) | infra | TBD lead | 8h | T5 | done | COMMIT |
 | T7 | [Compose and freeze authoritative generation inputs](./prepare-effective-generation-inputs.md) | app | TBD lead | 8h | T2, T3, T4 | todo | — |
 | T8 | [Expose project-scoped approval synchronisation](./expose-look-sync.md) | ports | TBD lead | 5h | T2 | todo | — |
 | T9 | [Synchronise guided approval through the gateway](./sync-guided-approval.md) | ports | TBD lead | 8h | T8 | todo | — |

@@ -18,6 +18,8 @@ _ENCODERS = {
     "TextEncodeQwenImageEdit": ("prompt",),
     "TextEncodeQwenImageEditPlus": ("prompt",),
     "Krea2ImageNode": ("prompt",),
+    "MiniMaxH3ImageToVideo": ("prompt",),
+    "MiniMaxH3ReferenceToVideo": ("prompt",),
 }
 # Nodes that only hold text for another node.
 _TEXT_SOURCES = {"PrimitiveString", "PrimitiveStringMultiline"}
@@ -31,13 +33,41 @@ def _is_link(value) -> bool:
     return isinstance(value, list) and len(value) == 2 and isinstance(value[0], str)
 
 
+def _switch_branch(workflow: dict, node: dict) -> str | None:
+    """Name the input a switch passes on, or None when the graph does not settle it."""
+    value = node.get("inputs", {}).get("switch")
+    if _is_link(value):
+        source = workflow.get(value[0], {})
+        value = source.get("inputs", {}).get("value") if source.get("class_type") == "PrimitiveBoolean" else None
+    return {True: "on_true", False: "on_false"}.get(value) if isinstance(value, bool) else None
+
+
+def _text_source(workflow: dict, link: list) -> tuple[str, dict]:
+    """Follow a text link through settled switches to the node that provides the text."""
+    seen = set()
+    while _is_link(link) and link[0] not in seen:
+        seen.add(link[0])
+        node = workflow.get(link[0], {})
+        branch = _switch_branch(workflow, node) if node.get("class_type") == "ComfySwitchNode" else None
+        if branch is None:
+            return link[0], node
+        link = node["inputs"].get(branch)
+    return "", {}
+
+
 def _active_nodes(workflow: dict) -> list[str]:
     """Nodes ComfyUI can run: everything upstream of a node that nothing else consumes."""
-    links = {
-        node_id: [value[0] for value in node.get("inputs", {}).values() if _is_link(value)]
-        for node_id, node in workflow.items() if isinstance(node, dict)
-    }
-    consumed = {source for sources in links.values() for source in sources}
+    links, consumed = {}, set()
+    for node_id, node in workflow.items():
+        if not isinstance(node, dict):
+            continue
+        sources = {name: value[0] for name, value in node.get("inputs", {}).items() if _is_link(value)}
+        consumed.update(sources.values())
+        if node.get("class_type") == "ComfySwitchNode":
+            branch = _switch_branch(workflow, node)
+            if branch:  # ComfyUI does not run the branch that is switched off.
+                sources = {name: source for name, source in sources.items() if name in ("switch", branch)}
+        links[node_id] = list(sources.values())
     pending = [node_id for node_id in links if node_id not in consumed]
     active = []
     while pending:
@@ -63,15 +93,15 @@ def instruction_texts(workflow: dict) -> dict[str, str]:
             if known is None and not _TEXT_INPUT.search(name):
                 continue
             if _is_link(value):
-                source = workflow.get(value[0], {})
+                source_id, source = _text_source(workflow, value)
                 if known is None or source.get("class_type") not in _TEXT_SOURCES:
                     raise WorkflowTextError(f"Workflow node {node_id} receives text that cannot be verified.")
                 for source_name in ("value", "string"):
                     text = source.get("inputs", {}).get(source_name)
                     if isinstance(text, str):
-                        texts[f"{value[0]}.{source_name}"] = text
+                        texts[f"{source_id}.{source_name}"] = text
                     elif text is not None:
-                        raise WorkflowTextError(f"Workflow node {value[0]} receives text that cannot be verified.")
+                        raise WorkflowTextError(f"Workflow node {source_id} receives text that cannot be verified.")
             elif isinstance(value, str) and value.strip():
                 if known is None:
                     raise WorkflowTextError(f"Workflow node {node_id} adds text that cannot be verified.")
