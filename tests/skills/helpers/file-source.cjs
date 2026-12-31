@@ -25,12 +25,14 @@ async function startFileSource(files) {
       '-keyout', 'key.pem', '-out', 'cert.pem',
     ], { cwd: root });
     const [key, ca] = await Promise.all(['key.pem', 'cert.pem'].map((name) => fs.readFile(join(root, name))));
-    server = https.createServer({ key, cert: ca }, (request, response) => {
+    server = https.createServer({ key, cert: ca }, async (request, response) => {
       const path = new URL(request.url, 'https://127.0.0.1').pathname;
       const range = request.headers.range ?? null;
       requests.push({ path, range });
       const entry = files[path];
       if (!entry) return response.writeHead(404).end();
+      // Something that happens elsewhere while this file is on its way.
+      await entry.meanwhile?.();
       if (entry.redirect) return response.writeHead(302, { location: entry.redirect }).end();
       if (entry.status) return response.writeHead(entry.status).end();
       const full = Buffer.from(entry.data);

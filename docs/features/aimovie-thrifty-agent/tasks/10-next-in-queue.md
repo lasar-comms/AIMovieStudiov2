@@ -9,8 +9,8 @@ files_hint: [".agents/skills/aimovie-start/scripts/download.cjs", "tests/skills/
 owner: "neskor"
 estimate: "M"
 context_budget: "S"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T10 — Let the background process take the waiting download

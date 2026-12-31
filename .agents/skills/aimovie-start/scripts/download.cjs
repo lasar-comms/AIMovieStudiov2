@@ -133,6 +133,12 @@ async function publish(partialPath, destination) {
   }
 }
 
+// After a hard link the verified file has two names. One that cannot be removed does no harm.
+async function dropSecondName({ partialPath, destination }) {
+  const [partial, published] = await Promise.all([metadata(partialPath), metadata(destination)]);
+  if (partial?.isFile() && partial.dev === published?.dev && partial.ino === published.ino) await fs.unlink(partialPath);
+}
+
 async function transfer(file, options) {
   const { signal, progress } = options;
   const folder = path.dirname(file.destination);
@@ -215,8 +221,12 @@ async function transfer(file, options) {
   }
 }
 
-async function runDownload(id, { directory = rules.progressDirectory(), sources = rules.readSources(),
+// Transfers the named download, and then the one that waits behind it.
+async function runDownload(first, { directory = rules.progressDirectory(), sources: approved = rules.readSources,
   freeSpace = storageAvailable, signal, ca, identity } = {}) {
+  const readSources = () => typeof approved === 'function' ? approved() : approved;
+  let id = first;
+  let sources = readSources();
   const before = rules.readRecord(directory);
   approvedItems(before, id, sources);
   const startedAt = identity ?? String(await processStart(process.pid) ?? '');
@@ -246,17 +256,21 @@ async function runDownload(id, { directory = rules.progressDirectory(), sources 
         signal?.throwIfAborted();
         await remainingSpace(files, path.dirname(file.destination), freeSpace);
         const result = await transfer(file, { signal, ca, hosts: sources.hosts, progress });
-        await update((latest) => {
+        const next = await update((latest) => {
           const now = new Date().toISOString();
           const model = sources.models.find(({ files }) => files.some(({ name }) => name === file.name)).id;
           rules.saveFileFacts(latest, model, { name: file.name, path: file.destination, expectedSha256: file.sha256, at: now, ...result });
           latest.consents.find((item) => item.id === latest.download.consentId).items
             .find((item) => item.name === file.name).usedAt = now;
           latest.download.files = latest.download.files.filter((item) => item.name !== file.name);
+          return rules.isFinished(latest, latest.download) ? { id: rules.finishDownload(latest, now) } : null;
         });
-        const [partial, destination] = await Promise.all([metadata(file.partialPath), metadata(file.destination)]);
-        if (partial?.isFile() && partial.dev === destination?.dev && partial.ino === destination.ino) {
-          await fs.unlink(file.partialPath);
+        await dropSecondName(file).catch(() => {});
+        if (next) {
+          id = next.id;
+          if (!id) return;
+          // Hours may have passed, so the next download is checked against the list as it is now.
+          sources = readSources();
         }
       } catch (error) {
         if (error instanceof rules.SetupError) throw error;
@@ -268,12 +282,14 @@ async function runDownload(id, { directory = rules.progressDirectory(), sources 
           if (!row) return;
           Object.assign(row, { state: error.damaged ? 'damaged' : 'interrupted', reason,
             receivedBytes: current?.isFile() ? Math.min(file.size, current.size) : 0 });
+          if (error.damaged) row.damages = (row.damages ?? 0) + 1;
         });
         break;
       }
     }
   } finally {
-    await update((latest) => { latest.download.endedAt = new Date().toISOString(); });
+    // Without an ID the end was saved together with the last file.
+    if (id) await update((latest) => { latest.download.endedAt = new Date().toISOString(); });
   }
 }
 
