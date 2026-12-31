@@ -1,0 +1,462 @@
+{
+  "slug": "aimovie-reliable-prompts",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Inventory generation paths and final prompt writers",
+      "layer": "docs",
+      "deps": [],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-03",
+        "AC-08"
+      ],
+      "dod": "The coverage matrix check maps every enabled frame and clip entry point, provider, workflow variant and text slot to a disposition and a model-boundary fixture.",
+      "files_hint": [
+        "docs/features/aimovie-reliable-prompts/release-paths.md"
+      ],
+      "file": "docs/features/aimovie-reliable-prompts/tasks/inventory-generation-paths.md",
+      "status": "todo"
+    },
+    {
+      "id": "T2",
+      "title": "Persist private film look revisions",
+      "layer": "infra",
+      "deps": [],
+      "acs": [
+        "AC-04",
+        "AC-06",
+        "AC-08",
+        "AC-10"
+      ],
+      "dod": "Vault tests prove atomic revision updates, legacy instance stability, project recreation isolation and exclusion from assets, enumeration and project responses.",
+      "files_hint": [
+        "backend/api/routes_projects.py",
+        "backend/app.py",
+        "backend/api/routes_assets.py",
+        "backend/core/logic/approved_look.py",
+        "backend/tests/test_approved_look.py"
+      ],
+      "file": "docs/features/aimovie-reliable-prompts/tasks/persist-private-look.md",
+      "status": "todo"
+    },
+    {
+      "id": "T3",
+      "title": "Qualify the installed local prompt language adapter",
+      "layer": "infra",
+      "deps": [],
+      "acs": [
+        "AC-03",
+        "AC-04",
+        "AC-08"
+      ],
+      "dod": "Local adapter qualification fixtures verify readiness, mixed-language conversion and literal preservation, with safe failure on unavailable or unverifiable output.",
+      "files_hint": [
+        "backend/core/logic/local_prompt_language.py",
+        "backend/requirements.txt",
+        "backend/Dockerfile",
+        "backend/tests/test_local_prompt_language.py"
+      ],
+      "file": "docs/features/aimovie-reliable-prompts/tasks/qualify-local-language-adapter.md",
+      "status": "todo"
+    },
+    {
+      "id": "T4",
+      "title": "Expose and preserve hosted driver prompt fields",
+      "layer": "infra",
+      "deps": [
+        "T1"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-09"
+      ],
+      "dod": "Hosted payload fixture tests prove that final prompt fields survive vendor payload construction and extra_params cannot replace them.",
+      "files_hint": [
+        "backend/core/drivers/base.py",
+        "backend/core/drivers/fal_image.py",
+        "backend/core/drivers/fal_video.py",
+        "backend/core/drivers/replicate_driver.py",
+        "backend/tests/test_generation_prompt_drivers.py"
+      ],
+      "file": "docs/features/aimovie-reliable-prompts/tasks/adapt-hosted-drivers.md",
+      "status": "todo"
+    },
+    {
+      "id": "T5",
+      "title": "Expose ComfyUI image and angle text slots",
+      "layer": "infra",
+      "deps": [
+        "T4"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-03",
+        "AC-04"
+      ],
+      "dod": "ComfyUI image fixture tests capture prepared positive, negative and camera/workflow text at actual submit and reject a missing required slot.",
+      "files_hint": [
+        "backend/core/drivers/comfy_image.py",
+        "backend/core/drivers/comfy_camera.py",
+        "backend/core/workflows/__init__.py",
+        "backend/tests/test_generation_prompt_drivers.py"
+      ],
+      "file": "docs/features/aimovie-reliable-prompts/tasks/adapt-comfy-image-drivers.md",
+      "status": "todo"
+    },
+    {
+      "id": "T6",
+      "title": "Expose ComfyUI video text and enhancement before submission",
+      "layer": "infra",
+      "deps": [
+        "T5"
+      ],
+      "acs": [
+        "AC-02",
+        "AC-03",
+        "AC-04",
+        "AC-09"
+      ],
+      "dod": "Video payload fixture tests prove prepared motion, camera, H3 and LTX IA2V text reaches the configured workflow without a later unchecked rewrite.",
+      "files_hint": [
+        "backend/core/drivers/comfy_video.py",
+        "backend/core/workflows/ltx_video_2_3_ia2v.json",
+        "backend/core/workflows/__init__.py",
+        "backend/tests/test_generation_prompt_drivers.py"
+      ],
+      "file": "docs/features/aimovie-reliable-prompts/tasks/adapt-comfy-video-drivers.md",
+      "status": "todo"
+    },
+    {
+      "id": "T7",
+      "title": "Compose and freeze authoritative generation inputs",
+      "layer": "app",
+      "deps": [
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "acs": [
+        "AC-03",
+        "AC-04",
+        "AC-05",
+        "AC-06",
+        "AC-07",
+        "AC-08",
+        "AC-09",
+        "AC-10"
+      ],
+      "dod": "Preparation tests check style precedence, exact protected literal restoration, allowed no-look input and both foreign-source branches, with safe failure and zero provider submissions.",
+      "files_hint": [
+        "backend/core/logic/generation_preparation.py",
+        "backend/core/logic/prompt_builder.py",
+        "backend/tests/test_generation_preparation.py"
+      ],
+      "file": "docs/features/aimovie-reliable-prompts/tasks/prepare-effective-generation-inputs.md",
+      "status": "todo"
+    },
+    {
+      "id": "T8",
+      "title": "Expose project-scoped approval synchronisation",
+      "layer": "ports",
+      "deps": [
+        "T2"
+      ],
+      "acs": [
+        "AC-04",
+        "AC-06",
+        "AC-08",
+        "AC-10"
+      ],
+      "dod": "Approval endpoint contract tests cover a newer write, an exact repeat, invalid identity, a stale or conflicting revision and an unavailable write while the prior approval remains effective.",
+      "files_hint": [
+        "backend/api/routes_projects.py",
+        "backend/tests/test_approved_look_api.py"
+      ],
+      "file": "docs/features/aimovie-reliable-prompts/tasks/expose-look-sync.md",
+      "status": "todo"
+    },
+    {
+      "id": "T9",
+      "title": "Synchronise guided approval through the gateway",
+      "layer": "ports",
+      "deps": [
+        "T8"
+      ],
+      "acs": [
+        "AC-06",
+        "AC-08",
+        "AC-10"
+      ],
+      "dod": "Guided CLI fake-server tests prove pending-before-send, matching confirmation, lost-ack retry, stale acknowledgement safety and exact legacy visual confirmation.",
+      "files_hint": [
+        ".agents/skills/aimovie-guide/scripts/progress.cjs",
+        ".agents/skills/aimovie-guide/scripts/flow.cjs",
+        ".agents/skills/aimovie-guide/scripts/journal.cjs",
+        ".agents/skills/aimovie-cli/scripts/studio.cjs",
+        ".agents/skills/aimovie-cli/scripts/policy.cjs",
+        ".agents/skills/aimovie-guide/SKILL.md",
+        ".agents/skills/aimovie-cli/SKILL.md",
+        "tests/skills/identity.test.cjs",
+        "tests/skills/look-approval.test.cjs"
+      ],
+      "file": "docs/features/aimovie-reliable-prompts/tasks/sync-guided-approval.md",
+      "status": "todo"
+    },
+    {
+      "id": "T10",
+      "title": "Prepare frame, regeneration and variation submissions",
+      "layer": "ports",
+      "deps": [
+        "T5",
+        "T7"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-03",
+        "AC-04",
+        "AC-05",
+        "AC-06",
+        "AC-07",
+        "AC-08",
+        "AC-09"
+      ],
+      "dod": "Frame and variation route tests capture model-bound text for new and repeated requests and assert zero driver calls for preparation refusal or foreign source.",
+      "files_hint": [
+        "backend/api/routes_shots.py",
+        "backend/tests/test_frame_prompt_admission.py"
+      ],
+      "file": "docs/features/aimovie-reliable-prompts/tasks/admit-frames-and-variations.md",
+      "status": "todo"
+    },
+    {
+      "id": "T11",
+      "title": "Preflight all model-backed angle variants",
+      "layer": "ports",
+      "deps": [
+        "T10"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-03",
+        "AC-04",
+        "AC-08",
+        "AC-09"
+      ],
+      "dod": "Angle batch tests prove a failing later variant starts zero jobs and textless transformation keeps its existing result behavior.",
+      "files_hint": [
+        "backend/api/routes_shots.py",
+        "backend/core/schemas/camera.py",
+        "backend/tests/test_angle_prompt_admission.py"
+      ],
+      "file": "docs/features/aimovie-reliable-prompts/tasks/admit-camera-angle-batches.md",
+      "status": "todo"
+    },
+    {
+      "id": "T12",
+      "title": "Prepare clip generation and retake submissions",
+      "layer": "ports",
+      "deps": [
+        "T6",
+        "T7"
+      ],
+      "acs": [
+        "AC-02",
+        "AC-03",
+        "AC-04",
+        "AC-08",
+        "AC-09"
+      ],
+      "dod": "Clip and retake route tests capture prepared motion with approved-style precedence and verify refusal, fresh retry and permitted no-look behavior.",
+      "files_hint": [
+        "backend/api/routes_shots.py",
+        "backend/tests/test_clip_prompt_admission.py"
+      ],
+      "file": "docs/features/aimovie-reliable-prompts/tasks/admit-clips-and-retakes.md",
+      "status": "todo"
+    },
+    {
+      "id": "T13",
+      "title": "Prepare generic image and video submissions",
+      "layer": "ports",
+      "deps": [
+        "T6",
+        "T7"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-03",
+        "AC-04",
+        "AC-05",
+        "AC-07",
+        "AC-08"
+      ],
+      "dod": "Generic route tests prove that bound requests use their own film approval, standalone requests omit it, and local instruction refusal starts zero jobs.",
+      "files_hint": [
+        "backend/api/routes_generate.py",
+        "backend/api/routes_render.py",
+        "backend/tests/test_generic_prompt_admission.py"
+      ],
+      "file": "docs/features/aimovie-reliable-prompts/tasks/admit-generic-generation.md",
+      "status": "todo"
+    },
+    {
+      "id": "T14",
+      "title": "Freeze every long-take segment and prompt-only keyframe",
+      "layer": "ports",
+      "deps": [
+        "T11",
+        "T12"
+      ],
+      "acs": [
+        "AC-02",
+        "AC-03",
+        "AC-04",
+        "AC-08",
+        "AC-09",
+        "AC-10"
+      ],
+      "dod": "Long-take admission tests show that a late keyframe or segment refusal starts zero jobs and successful preflight freezes each unit including a separate keyframe destination.",
+      "files_hint": [
+        "backend/api/routes_shots.py",
+        "backend/core/logic/long_take_preparation.py",
+        "backend/tests/test_long_take_preflight.py"
+      ],
+      "file": "docs/features/aimovie-reliable-prompts/tasks/preflight-long-take-units.md",
+      "status": "todo"
+    },
+    {
+      "id": "T15",
+      "title": "Advance long takes using frozen inputs and attempt claims",
+      "layer": "app",
+      "deps": [
+        "T14"
+      ],
+      "acs": [
+        "AC-04",
+        "AC-06",
+        "AC-10"
+      ],
+      "dod": "Controlled concurrent-poll tests prove one dispatch per attempt, eligible retry with the original text, safe terminal failure and correct ownership of partial results.",
+      "files_hint": [
+        "backend/api/routes_shots.py",
+        "backend/core/logic/long_take_progress.py",
+        "backend/tests/test_long_take_progress.py"
+      ],
+      "file": "docs/features/aimovie-reliable-prompts/tasks/dispatch-frozen-long-take-units.md",
+      "status": "todo"
+    },
+    {
+      "id": "T16",
+      "title": "Show actionable generation feedback in the storyboard",
+      "layer": "ui",
+      "deps": [
+        "T11"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-04",
+        "AC-05",
+        "AC-06",
+        "AC-07",
+        "AC-10"
+      ],
+      "dod": "The SCR-02 browser scenarios exercise preparation refusal, foreign-source feedback, fresh retry and result ownership for the initiating frame action.",
+      "files_hint": [
+        "frontend/src/components/shots/ShotComposer.tsx",
+        "frontend/src/components/shots/ShotCreatePanel.tsx",
+        "frontend/src/components/shots/ShotDetail.tsx",
+        "frontend/src/components/shots/VariationPanel.tsx",
+        "frontend/src/components/shots/MultiAnglePanel.tsx",
+        "frontend/src/lib/api.ts",
+        "frontend/src/lib/useGenerationPolling.ts"
+      ],
+      "file": "docs/features/aimovie-reliable-prompts/tasks/show-storyboard-preparation-feedback.md",
+      "status": "todo"
+    },
+    {
+      "id": "T17",
+      "title": "Show actionable generation feedback in the clip workspace",
+      "layer": "ui",
+      "deps": [
+        "T13",
+        "T15",
+        "T16"
+      ],
+      "acs": [
+        "AC-02",
+        "AC-04",
+        "AC-05",
+        "AC-06",
+        "AC-07",
+        "AC-10"
+      ],
+      "dod": "The SCR-03 browser scenarios cover preparation refusal, retry with current inputs, film switching, and a playable partial take with its terminal reason and segment count.",
+      "files_hint": [
+        "frontend/src/components/camera/CameraDirector.tsx",
+        "frontend/src/components/shots/RetakePanel.tsx"
+      ],
+      "file": "docs/features/aimovie-reliable-prompts/tasks/show-clip-preparation-feedback.md",
+      "status": "todo"
+    },
+    {
+      "id": "T18",
+      "title": "Forward film context and recovery through CLI generation",
+      "layer": "ports",
+      "deps": [
+        "T9",
+        "T11",
+        "T13",
+        "T15"
+      ],
+      "acs": [
+        "AC-04",
+        "AC-05",
+        "AC-06",
+        "AC-07",
+        "AC-08",
+        "AC-10"
+      ],
+      "dod": "Gateway CLI tests cover film-bound and standalone admissions, original-job resume and safe preparation failures with the selected model and existing exit behavior.",
+      "files_hint": [
+        ".agents/skills/aimovie-cli/scripts/studio.cjs",
+        ".agents/skills/aimovie-cli/scripts/policy.cjs",
+        ".agents/skills/aimovie-cli/SKILL.md",
+        "tests/skills/gateway-generation-context.test.cjs"
+      ],
+      "file": "docs/features/aimovie-reliable-prompts/tasks/forward-cli-generation-context.md",
+      "status": "todo"
+    },
+    {
+      "id": "T19",
+      "title": "Verify release coverage at model and client boundaries",
+      "layer": "tests",
+      "deps": [
+        "T17",
+        "T18"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-03",
+        "AC-04",
+        "AC-05",
+        "AC-06",
+        "AC-07",
+        "AC-08",
+        "AC-09",
+        "AC-10"
+      ],
+      "dod": "The release matrix suite proves coverage for every supported route and provider variant, zero cross-film look uses and zero job starts on every tested preparation failure.",
+      "files_hint": [
+        "docs/features/aimovie-reliable-prompts/release-paths.md",
+        "backend/tests/test_reliable_prompt_release.py"
+      ],
+      "file": "docs/features/aimovie-reliable-prompts/tasks/verify-model-bound-generation-coverage.md",
+      "status": "todo"
+    }
+  ]
+}
