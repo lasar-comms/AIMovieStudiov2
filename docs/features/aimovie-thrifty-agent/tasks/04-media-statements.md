@@ -9,8 +9,8 @@ files_hint: [".agents/skills/aimovie-guide/scripts/media.cjs", "tests/skills/hel
 owner: "neskor"
 estimate: "M"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T4 — State the current film and provided material

@@ -347,4 +347,4 @@ async function leaveFiles(input) {
   return { left: files };
 }
 
-module.exports = { findFiles, leaveFiles, moveFiles, outputFile, outputNeedsFilm, rememberFile, removeFolder, saveFile, showFolder };
+module.exports = { findFiles, leaveFiles, moveFiles, outputFile, outputNeedsFilm, realPath, rememberFile, removeFolder, root, saveFile, showFolder };
