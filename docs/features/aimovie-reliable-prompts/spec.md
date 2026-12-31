@@ -16,7 +16,7 @@ Directors approve a look for a film. The studio records it, while the agent curr
 
 The roadmap makes consistent application of the approved look a prerequisite for sharing a look across a series. This step covers individual films.
 
-Apply the approved film look automatically to every frame and clip generation. Ensure final prompts sent to local models are in English. The agent continues speaking to the director in the director's language. Roadmap decision D6 establishes English for stage documents and the film's language for spoken lines. Spoken lines retain their original wording as film content, while instructions to local models are in English.
+Apply the approved film look automatically to every frame and clip generation when the film has one. Ensure final prompts sent to local models are in English. The agent continues speaking to the director in the director's language. Roadmap decision D6 establishes English for stage documents and the film's language for spoken lines. Spoken lines, proper names and text intended to appear in the frame retain their original wording as film content. All instructions to local models, including instructions added by the studio, are in English.
 
 ## 2. Goals
 
@@ -79,19 +79,19 @@ Apply the approved film look automatically to every frame and clip generation. E
 
 **Given** the Director requests a local generation and the shot description or studio-added guidance contains non-English instructions
 **When** the studio prepares the final prompt
-**Then** the local model receives English instructions that preserve the shot intent and approved look.
+**Then** the local model receives English throughout the instructions, including all studio additions, while the shot intent, approved look and literal wording of spoken lines, proper names and text intended to appear in the frame are preserved.
 
 ### AC-04 (US-04) — error
 
 **Given** the studio cannot prepare a final prompt that includes the existing approved look or meets the English instruction requirement for a local model
 **When** the Director requests that generation
-**Then** no model job starts and the Director receives a reason and a way to retry.
+**Then** no model job starts, the studio does not switch models automatically, and the Director receives the reason and instructions for trying again through the normal generation action. A retry prepares the final prompt anew using the inputs in effect for that retry.
 
 ### AC-05 (US-05) — authorization
 
-**Given** a generation request tries to use a look from a different film that the Director cannot access
+**Given** a generation request explicitly references an approved look from a different film that the Director cannot access
 **When** the studio prepares the generation
-**Then** the studio denies use of that look without revealing its contents.
+**Then** the studio rejects the request before a model job starts and does not disclose the other film’s look.
 
 ### AC-06 (US-05) — cross-context
 
@@ -102,14 +102,32 @@ Apply the approved film look automatically to every frame and clip generation. E
 ### AC-07 (US-05) — domain invariant
 
 **Given** the Director can access two films with distinct approved looks
-**When** a generation request names the other film's approved look
-**Then** the studio refuses to use the other film's look and explains that generation uses the approved look of the current film.
+**When** a generation request explicitly references the other film's approved look as a source
+**Then** the studio rejects the request before a model job starts and explains that generation can only use the current film's approved look. A mention in ordinary shot text alone does not count as a source reference.
+
+### AC-08 (US-03) — compatibility
+
+**Given** a new or existing film has no approved look and its current stage already permits generation
+**When** the Director generates or regenerates a frame or clip
+**Then** generation can proceed without an added look or manual conversion. If the model is local, all generation instructions are still in English.
+
+### AC-09 (US-01, US-02) — conflicting visual instructions
+
+**Given** shot instructions conflict with the film's approved look
+**When** the Director generates or regenerates a frame or clip
+**Then** the final prompt follows the approved look for visual style and preserves the shot's requested subjects and action.
+
+### AC-10 (US-05) — queued generation
+
+**Given** the Director requests frame or clip generation and then changes the approved look or switches films before the model starts
+**When** the queued generation runs
+**Then** it uses the film named by that request and the look approved for that film when the request was made. A separate regeneration request uses the approval in effect for its own film when that request is made.
 
 ## 6. Non-functional requirements
 
 | Aspect | Target | Measurement |
 |---|---|---|
-| Generation coverage | 100% of supported frame and clip generation paths | Release checks for new and repeated runs |
+| Generation coverage | 100% of existing supported entry points and provider routes for new and repeated frame and clip generation | Enumerate the supported paths at release and check that each eligible path applies the approved look. Check final instruction language on every local-model path. |
 | Film isolation | 0 uses of another film's look across the isolation scenarios | Two-film release checks with distinct looks |
 
 ## 6.1 Security / privacy
@@ -118,14 +136,15 @@ Apply the approved film look automatically to every frame and clip generation. E
 - **Personal data touched:** Existing shot text may mention people. The feature adds no dedicated personal data fields.
 - **AuthZ/AuthN impact:** Existing project access governs generation and use of the approved look.
 - **Abuse cases:** Deny unauthorized use of a film's look and conceal its contents. Treat shot text as generation content and preserve project access decisions. Prevent reuse of a prior film's look after switching films.
+- **Processing boundary:** Preparing a final prompt for a local model must not send film material to any new external service.
 - **Security review:** N/A. The feature uses existing project access and adds no new audience for film material.
 
 ## 7. Metrics / KPIs
 
-- **Automatic look inclusion.** Baseline: manual inclusion per the idea brief. Target: all supported frame and clip scenarios pass the release check.
-- **English final instructions for local models.** Baseline: mixed-language input path documented in the idea brief. Target: all supported mixed-language scenarios deliver English generation instructions at release.
+- **Automatic look inclusion.** Baseline: manual inclusion per the idea brief. Target: every supported path with an approved look includes it at release.
+- **English final instructions for local models.** Baseline: mixed-language input path documented in the idea brief. Target: every supported local-model path delivers English generation instructions for mixed-language inputs at release.
 - **Actionable prompt preparation failures.** Baseline: measure current behavior by running the release failure scenarios before implementation. Target: every tested failure starts zero jobs and presents a reason and retry action at release.
 
 ## 8. Open questions
 
-- [ ] What should generation do in an existing film without an approved look? Existing films must remain usable without manual conversion. — owner: neskor, due: before design.
+<!-- N/A: All clarification findings resolved. -->
