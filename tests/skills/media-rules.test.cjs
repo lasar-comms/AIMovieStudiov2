@@ -11,7 +11,7 @@ const later = start(ago(-60));
 async function rules(t, options) {
   const studio = await mediaStudio(t, options);
   const judge = (lines, files, { search = false, facts = '{}' } = {}) => studio.inHook(
-    `((judge) => input.files.map((file) => judge.${search ? 'search' : 'file'}(file)))(media.boundary(input.lines, ${facts}))`, { lines, files });
+    `((judge) => input.files.map((file) => ${search ? 'judge.search(file)' : 'judge.files([file])'}))(media.boundary(input.lines, ${facts}))`, { lines, files });
   // What each file gets: open, unchecked, or the code of the refusal.
   const answers = (...args) => judge(...args).map((one) => one === null ? 'open' : one.code ?? 'unchecked');
   return { ...studio, putOutside: studio.outside.put, judge, answers };
@@ -82,7 +82,7 @@ test('media made in this conversation is open, unless it lies in another film', 
 test('without an answer from git a file in the repository is not checked, and outside it nothing changes', async (t) => {
   const studio = await rules(t);
   const files = [await studio.put('docs/screenshot.png'), await studio.putOutside('wolf.png'), stored(studio, forest)];
-  assert.deepEqual(studio.answers([later], files, { facts: '{ isOwn: () => null }' }), ['unchecked', closed, closed]);
+  assert.deepEqual(studio.answers([later], files, { facts: '{ findIgnored: () => null }' }), ['unchecked', closed, closed]);
 });
 
 test('a path is judged by the place it leads to, in any spelling', async (t) => {

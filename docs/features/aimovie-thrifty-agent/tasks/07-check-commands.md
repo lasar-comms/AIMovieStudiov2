@@ -9,8 +9,8 @@ files_hint: [".agents/hooks/media-boundary.cjs", ".agents/hooks/command-line.cjs
 owner: "neskor"
 estimate: "M"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T7 — Check shell commands and note statements in them

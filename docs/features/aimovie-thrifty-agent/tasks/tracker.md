@@ -14,7 +14,7 @@
 | [T4](./04-media-statements.md) | State the current film and provided material | app | neskor | M | T3 | done | COMMIT |
 | [T5](./05-boundary-rules.md) | Decide which media is open | domain | neskor | M | T4 | done | COMMIT |
 | [T6](./06-check-viewing.md) | Check viewing, searching, and external tools before they run | ports | neskor | M | T1, T5 | done | COMMIT |
-| [T7](./07-check-commands.md) | Check shell commands and note statements in them | ports | neskor | M | T2, T6 | todo | — |
+| [T7](./07-check-commands.md) | Check shell commands and note statements in them | ports | neskor | M | T2, T6 | done | COMMIT |
 | [T8](./08-turn-on-check.md) | Turn the media check on and prove its limits | wiring | neskor | M | T7 | todo | — |
 | [T9](./09-download-facts.md) | Store the queue and the facts for resuming, and work out the next move | domain | neskor | M | — | todo | — |
 | [T10](./10-next-in-queue.md) | Let the background process take the waiting download | infra | neskor | M | T9 | todo | — |

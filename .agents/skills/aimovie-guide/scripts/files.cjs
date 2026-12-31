@@ -39,22 +39,31 @@ function isInside(folder, file) {
   return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
 }
 
-function askGit(args, timeout = 15000) {
+function askGit(args, { timeout = 15000, input = '' } = {}) {
   // A program that git itself started may point it at another repository.
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
   return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', env: { ...env, GIT_OPTIONAL_LOCKS: '0' },
-    maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'], timeout, windowsHide: true });
+    maxBuffer: 1 << 28, stdio: ['pipe', 'pipe', 'ignore'], input, timeout, windowsHide: true });
 }
 
 // Whether the repository would track a new file there. null means that git did not answer.
-function wouldTrack(file, timeout) {
+function wouldTrack(file) {
   const target = realPath(file);
   if (!isInside(root, target)) return false;
   try {
-    askGit(['check-ignore', '-q', '--', target], timeout);
+    askGit(['check-ignore', '-q', '--', target]);
     return false;
   } catch (error) {
     return error.status === 1 ? true : null;
+  }
+}
+
+// Those of the files in the repository that git ignores. null means that git did not answer in time.
+function ignoredFiles(files, timeout) {
+  try {
+    return new Set(askGit(['check-ignore', '-z', '--stdin'], { timeout, input: files.join('\0') }).split('\0').filter(Boolean));
+  } catch (error) {
+    return error.status === 1 ? new Set() : null;
   }
 }
 
@@ -347,4 +356,4 @@ async function leaveFiles(input) {
   return { left: files };
 }
 
-module.exports = { fileKind, findFiles, kinds, leaveFiles, moveFiles, outputFile, outputNeedsFilm, realPath, rememberFile, removeFolder, root, saveFile, showFolder, wouldTrack };
+module.exports = { fileKind, findFiles, ignoredFiles, kinds, leaveFiles, moveFiles, outputFile, outputNeedsFilm, realPath, rememberFile, removeFolder, root, saveFile, showFolder };

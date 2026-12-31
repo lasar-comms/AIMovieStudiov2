@@ -7,7 +7,7 @@
 const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { fileKind, kinds, realPath, root, wouldTrack } = require('./files.cjs');
+const { fileKind, ignoredFiles, kinds, realPath, root } = require('./files.cjs');
 const { JournalError, check, folder: progressFolder, journalFile, keyPattern, read, text } = require('./journal.cjs');
 
 const notesFolder = path.join(progressFolder, 'conversations');
@@ -231,7 +231,7 @@ const nameOf = ({ name, projectId, key }) => quoted(name ?? projectId ?? key);
 
 // Judges files and searches by what a conversation has stated. An answer is null if nothing stands against the action,
 // {code, reason} if it is refused, and {unchecked: true} if git did not say whether the file is the studio's own.
-function boundary(lines, { films = savedFilms(), isOwn = (file) => wouldTrack(file, gitTimeout) } = {}) {
+function boundary(lines, { films = savedFilms(), findIgnored = (files) => ignoredFiles(files, gitTimeout) } = {}) {
   const { startedAt, open } = whatIsOpen(lines, films);
   const provided = open.material.flatMap((entry) => entry.type === 'film' ? [] : realPlace(entry.path) ?? []);
   const openFilms = [open.film, ...open.material.filter(({ type }) => type === 'film')].filter(Boolean);
@@ -290,17 +290,27 @@ function boundary(lines, { films = savedFilms(), isOwn = (file) => wouldTrack(fi
       'Do not open it another way.'].filter(Boolean).join(' ') };
   }
 
-  // Judges a file. What does not exist is not refused, because the action fails by itself.
-  function file(given) {
-    const place = realPlace(given);
-    if (!place || !isMedia(place) || isFolder(place)) return null;
-    const films = owners(place);
-    const refuse = (film) => refusal('media.outside_boundary', given, film);
-    if (films.length) return isFilmOpen(place, films) ? null : refuse(films[0].film);
-    if (isProvided(place) || isMadeHere(place)) return null;
-    const own = liesIn(root, place) ? isOwn(place) : false;
-    if (own === null) return { unchecked: true };
-    return own ? null : refuse();
+  // Judges the files of one action together, so that git is asked only once. What does not exist is not refused,
+  // because the action fails by itself.
+  function files(given) {
+    const refuse = (file, film) => refusal('media.outside_boundary', file, film);
+    const inStudio = new Map();
+    for (const file of given) {
+      const place = realPlace(file);
+      if (!place || !isMedia(place) || isFolder(place)) continue;
+      const films = owners(place);
+      if (films.length) {
+        if (!isFilmOpen(place, films)) return refuse(file, films[0].film);
+      } else if (!isProvided(place) && !isMadeHere(place)) {
+        if (!liesIn(root, place)) return refuse(file);
+        inStudio.set(place, file);
+      }
+    }
+    if (!inStudio.size) return null;
+    const ignored = findIgnored([...inStudio.keys()]);
+    if (!ignored) return { unchecked: true };
+    const place = [...inStudio.keys()].find((one) => ignored.has(one));
+    return place ? refuse(inStudio.get(place)) : null;
   }
 
   // Judges a search for files by a media type, by the folder it starts from.
@@ -315,7 +325,7 @@ function boundary(lines, { films = savedFilms(), isOwn = (file) => wouldTrack(fi
     return isProvided(place) || isMadeHere(place) || (inStudio && !holdsFilm(place)) ? null : refuse();
   }
 
-  return { file, search };
+  return { files, search };
 }
 
 function requireReadable(target, file) {
