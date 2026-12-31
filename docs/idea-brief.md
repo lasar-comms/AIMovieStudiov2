@@ -1,112 +1,128 @@
 ---
 status: Draft
 owner: "neskor"
-updated_at: "2026-12-29"
+updated_at: "2026-12-31"
 depth: "medium"
 ---
 
-# Idea brief — aimovie-guided-project
+# Idea brief — aimovie-series
 
 ## 1. Raw idea
 
-> Ось я протестив. В ідеалі я очікував що агент мене проведе за руку. Зробить сетуп і запропонує почати створюбвати проект і відповідно запустить відповідний скіл. Також він почав у репозиторій додавати різні папки. Логіка має бути така що папки у гіт не потрапляють. Проект це окрема папка із усіма своїми файлами планом і так далі яка не йде в гіт ігнор. Як це правильно зробити і покращити нашу студію?
+> https://github.com/genkovich/sdd
+>   Чи можемо ми перейняти якісь рішення звідси. Тобто я працюю з проектами цим плагіноп для
+>   порограмування і він працює прекрасно. Чи можна адаптувати і покращити нашу стодію (скіли
+>   і пайплай) що досвід був аналогічний але під задачі адаптований цієї студії.
+>   Також зараз не реалізовано функціоналу багатосеріїності - один проект це один
+>   відеопродукт. Але може бути потреба коли ми ст ворюватимемо багатосерійний проект. І
+>   налаштована стилістика та референси та всі матеріали мають використовуватися із серії в
+>   серію
 
 Added by the owner the same day:
 
-> Основна вимога. Має бути сформований чіткий флоу по якому агент проведе юзера і завжди його дотримається використовуючі відповідні скіли. Від флоу відходити не повинен
+> У рамках цієї фічі ще мають бути фікси існуючих скілів
+
+> Перше - економія токенів. Зараз коли юзер просить агента завантажити певно мобель - агент це робить, але з певним інтервалом онорвлює статус і зупиняє роботу. Я думаю що варто просто поставити завантаження на фон і далі поки йде завантаження робити якісь інші кроки які не блокуються відсутністю моделі. Також, потрібно обмежити агента контекстом проектую Він не повинен шукати та переглядати медіа файли за межами проекту. Працює лише із тими зщо надав  юзер
+
+> Потрпібно щоб при валідації на якомусь із етапів була перевірка на якість. Наприклад був кейс коли дрон стояв на траві, але не провалювався у неї. Тобто з точки щору фізики не реально. АБо стоюяв не реалістично (навіть при тому що ми робили мультфільм). Тобто це всі кидаєтсья у око і фізику потрібно перевіряти
+
+> Також правка - всі промпти які переда.тсья у локальні моделі мають бути англійською. Комунікація з юзером його мовою. Все інше - інгліш
 
 ## 2. Problem
 
-- In a live test on Windows the agent did not lead the owner through the work: setup stayed unfinished, no plan was drafted, and the agent carried on with one request after another outside the planning skill (owner-reported, from the pasted session).
-- The agent put 37 reference and test files in the root of the studio's repository, where they could have been committed by accident (owner-reported, from the pasted session).
-- Four gaps in the current skills allow this (source-verified, see §6): setup cannot confirm a local engine on Windows; it knows only two models; the move to planning is offered only after setup is settled; and nothing says where an agent's own working files belong.
-- Desired outcome: the agent takes a person from the first launch to a finished film through a clear, fixed flow, using the right skill at each step, and nothing belonging to a person's project can enter the studio's repository.
+- One project is one video product. A project made of several episodes has nowhere to keep a shared look, references, and materials (owner-reported; source-verified, see §6).
+- Working in the studio does not feel like working with SDD. What the owner misses most is finished stages (a summary, what to review, and what to run next, in a clean conversation) and a readable document from each stage (owner-reported, 2026-12-31).
+- During a model download the agent keeps reporting its status and does no other work, which wastes tokens and time (owner-reported; the cause is source-verified, see §6).
+- The agent looks for and opens media files that do not belong to the project (owner-reported; the skills do not forbid it, see §6).
+- Generated images can look physically wrong, and nobody catches it: a drone stood on grass without sinking into it, which was obvious even in a cartoon (owner-reported).
+- Desired outcome: the look, references, and materials set up once are used from episode to episode, and each stage of a film ends with a document the director can open and a clear handoff (owner-reported; the exact form is not established).
 
 ## 3. Users
 
-- The person making a film in the studio, called the director in the skills, who does not write code or use a terminal. The owner acted as one in the test (owner-reported).
-- The owner as the studio's maintainer, who needs the product's repository free of anyone's projects (owner-reported).
+- The director: the person making the film, who does not write code or use a terminal (existing definition in `docs/features/aimovie-guided-project/CONTEXT.md`).
 
 ## 4. Why now
 
-The owner's first live test of the merged skills failed in this way (owner-reported). No deadline established.
+No deadline or first series established. The owner expects that series may be needed and wants the studio ready for any of them (owner-reported, 2026-12-31).
 
 ## 5. Out of scope
 
-- Changing the studio's engine, core logic, or where the studio stores its media. Owner's constraint: the studio must keep working as it was designed.
-- Downloading MiniMax H3 through the studio's skills. A model that is already installed is recognized once it has produced a real result (owner decision, 2026-12-29).
-- A separate top-level folder for projects. Rejected because it adds a third location beside the studio's storage and the film journals (owner chose the journal folder, 2026-12-29).
-
-Constraints to preserve:
-
-- One set of instructions for every agent, not only Claude Code (`AGENTS.md`).
-- Consent rules for paid, deleting, and overwriting actions stay as they are (`docs/features/aimovie-skills-polish/spec.md`, AC-10 and AC-11).
-- The next skill starts only after the director chooses it (`docs/features/aimovie-first-setup/spec.md`, AC-18).
+- Tailoring the feature to one particular series. The studio is a universal tool and must suit any series (owner decision, 2026-12-31).
 
 ## 6. Risks
 
-- Weakest assumption: a check in the script that operates the studio is enough to keep an agent on the path. The script sees only what goes through it. It cannot stop an agent from creating files by hand or from never calling it, and it cannot prove that the director really agreed to a skip. Class: assumption, to be tested in a live run.
-- Too many refusals could make the studio tiring to use. Only jumping ahead is held back, so edits to the current and earlier steps stay immediate.
-- Narrowing the earlier "safe actions run at once" rule changes accepted behaviour, its tests, and its documents. The change is reversible: no saved film data has to be converted for the rule itself.
-- Journals saved before this change have no recorded position in the flow. How they enter it is not established.
+- Weakest assumption: an episode can take shared materials from its series without breaking the studio's current rule that everything belongs to one project. Class: assumption, to be checked during design.
+- With fewer questions, the agent may assume something important without asking. Mitigation: assumptions are listed separately in the film brief, and work does not go on until the director approves it.
+- Subagent reviews cost tokens, while F1 asks to save them. Whether four review points pay off is an assumption, to be checked on a real film.
+- The studio's stored data and window change. Existing films must keep working without conversion by hand; how is not established.
+- T22 is reported as passed, but the repository still marks it `blocked` and has no `live-run.md`. Class: owner-reported.
 
 | Claim | Class | Source | Finding / limit |
 |---|---|---|---|
-| Setup cannot confirm a local engine on Windows | source-verified | `.agents/skills/aimovie-start/scripts/engine.cjs:51`, `setup-rules.cjs:532` (e550aee) | The process lookup returns nothing outside macOS and Linux, so the engine stays "unconfirmed" and the next step is "stop". Read in code; not run on Windows. The pasted session reports the same limit |
-| Setup can confirm only Z-Image and LTX 2.3 | source-verified | `.agents/skills/aimovie-start/references/sources.json` | One image model and one video model are listed. MiniMax H3 is absent, although the studio has workflows for it |
-| The move to planning is withheld while a setup question is open | source-verified | `.agents/skills/aimovie-start/SKILL.md`, "Finish for the user" | The instruction says to skip the offer in that case |
-| Free local work runs without a plan | source-verified | `.agents/skills/aimovie-guide/SKILL.md:29`; `guard` in `.agents/skills/aimovie-cli/scripts/studio.cjs` | The guard refuses work that is paid or loses material without consent, but does not check the film's stage |
-| User projects already stay out of Git in the studio's design | source-verified | `README.md` FAQ; `backend/.gitignore`; `.gitignore` | `backend/assets/` and `AIMovieProgress/` are both ignored (checked with `git check-ignore`) |
-| No rule says where an agent's working files belong | source-verified | `AGENTS.md` and the five skills at e550aee | The rule written during the owner's test is not in this copy of the repository |
-| Working files can sit beside the journal | source-verified | `journal` in `.agents/skills/aimovie-guide/scripts/journal.cjs` | Only in a subfolder: a second `.json` file directly beside the journal makes it unreadable. Read in code, not run |
-| MiniMax H3 worked in both modes on the owner's computer | owner-reported | Pasted session | RTX 5070 Ti, 12 GB; short clips at reduced size |
-
-The stress test was done inline by the interviewer. There was no independent critique or outside research, because the owner stopped the research helper.
+| The studio has no series or episodes | source-verified | `backend/api/routes_projects.py`, `backend/core/schemas/project.py` (9e17777) | A project has a name, a description, and its own scenes, shots, and assets. Nothing links two projects |
+| Characters, places, and references belong to one project | source-verified | `backend/api/routes_assets.py`, `_load_assets` (9e17777) | Each project has its own `assets.json` |
+| An image can be copied into another project, but the copy has no link to the original | source-verified | `backend/api/routes_assets.py`, `save_generated_image` (9e17777) | It reads any `/assets/...` path and saves a new asset. Read in code, not run |
+| The studio does not apply a shared look | source-verified | `backend/core/schemas/style_bible.py` (9e17777) | `StyleBible` is defined, but no route, screen, or skill script uses it |
+| The approved look is one text in the film's journal | source-verified | `.agents/skills/aimovie-guide/scripts/journal.cjs:532-536` (9e17777) | `flow.idea.description`, for that film only |
+| The live Windows run (T22) is done and everything works | owner-reported | Interview, 2026-12-31 | Not recorded in the repository: `tasks/22-live-run.md` still says `blocked` |
+| The download already runs in the background; the instructions cause the waiting | source-verified | `aimovie-start/scripts/setup.cjs:466-480`, `aimovie-start/references/setup.md`, "Downloading and checking files" (9e17777) | A detached process does the download, but the text says to "report progress at least every minute" |
+| No rule keeps the agent to the project's media | source-verified | the five `SKILL.md` files; `aimovie-guide/references/production.md`, "Project state" (9e17777) | That reference even allows files outside the library as "candidates" when the studio is silent |
+| A quality checklist exists, but no skill points to it | source-verified | `aimovie-director/craft/assets/qc-checklist.md` (G3 covers weight, contact, and gravity); `aimovie-director/SKILL.md` (9e17777) | The review after generation compares a frame with the shot's job, the fixed list, and its neighbours, not with physics |
+| The approved look does not reach generation by itself | source-verified | `flow.idea` in `aimovie-guide/scripts/` (9e17777) | The scripts save it and check that it exists. Putting it into prompts is left to the agent |
+| A prompt can contain text in another language even when the agent writes it in English | source-verified | `backend/api/routes_shots.py:370-382`; `aimovie-director/references/studio.md`, "Words the studio adds" and "Frame prompt" (9e17777) | The skill already asks for English frame prompts, but the studio adds the scene's own description to them |
+| SDD can be adapted | source-verified | `LICENSE` in `genkovich/sdd`, inspected 2026-12-31 | MIT: copied parts must keep the copyright notice. Version read in detail: 2.4.1; the latest is 2.5.6 |
 
 ## 7. Recommendation
 
-Give the studio one fixed flow that every skill follows and that the script operating the studio checks.
+A series sits above its episodes and keeps one shared set of decisions and materials that every episode reads, as SDD keeps one architecture map and one design system that every feature reads.
 
-| # | Step | Skill | Finished when |
-|---|---|---|---|
-| 1 | Open the studio | `aimovie-start` | The studio answers |
-| 2 | Check the studio, first launch only | `aimovie-start` | The general check that the studio works has passed, or the director chose to skip |
-| 3 | Create or choose the project | `aimovie-guide` | The project exists in the studio and has its own folder and journal |
-| 4 | Idea and style | `aimovie-guide` | The director approved a short description of the film and its look |
-| 5 | Film plan, including the film's models | `aimovie-guide` | The director approved the plan and the models chosen for this film |
-| 6 | Screenplay and scenes | `aimovie-guide` | The scenes are saved |
-| 7 | Characters, places, references | `aimovie-cli` | Images are in the studio's library and linked to the scenes |
-| 8 | Storyboard | `aimovie-director`, then `aimovie-cli` | The frames are saved |
-| 9 | Video | `aimovie-cli` | The director approved the takes |
-| 10 | Sound, editing, export | `aimovie-cli` | The finished file is verified |
+Owner decisions (2026-12-31):
 
-`aimovie-tutor` is available at any time because it only explains.
+- Each episode is its own studio project and goes through the same ten steps. Single films work as they do now.
+- The series holds the shared look, characters, places, and voices.
+- When a shared material changes, finished episodes stay as they are. Unfinished ones show that a newer version exists and the director decides in each. New episodes take the latest version. An episode may differ on purpose.
+- The series and its shared library are built into the studio itself, both storage and window, and the skills use them. This replaces the constraint of `aimovie-guided-project` not to change the studio.
+- Every step ends with a summary. At the large boundaries (shared series materials, approved plan, finished scene, export) the agent also offers a clean conversation with a ready line to continue. Continuing in the same conversation stays possible. This narrows the earlier rule of always continuing in the same conversation.
+- Each stage leaves a readable document made from the journal. Documents are for reading only; changes are requested in the conversation.
+- The film brief (step 4) uses an adaptive interview:
+  - It opens with one open request to describe the film. A sentence, a finished screenplay, or reference files are all enough to start.
+  - The agent drafts the brief at once and separates what the director said from what it assumed.
+  - It asks only when a wrong guess would change the whole film (story, look, length, frame format), one question at a time with its own advice: usually up to 3, at most 5. Creating a series allows up to 10, because a mistake there reaches every episode.
+  - The director changes the depth at any moment ("decide yourself", "ask me more"). There is no opening question about a mode.
+  - A new episode takes the look and characters from its series, and the agent asks only about what is new.
+  - Depth never changes the order of the ten steps, the director's approvals, or consent to paid, deleting, and overwriting work.
+- A subagent with a fresh view reviews the work at four points, not after every step: the shared series materials; the screenplay and plan before approval; a scene's storyboard before generation; a finished episode before export, compared with its series.
+  - It only reads, receives only the documents it needs, and returns at most five findings: what is wrong, where, and what it threatens.
+  - The agent corrects obvious mistakes in the draft and says so. Creative questions go to the director.
+  - One review per point. A repeat covers only what changed, after large changes. The director can skip a review.
+  - The film brief and small edits get no subagent. Who checks single frames and takes is open, see F3.
+  - Where the agent has no subagents, it goes through the same checks itself and says that the review was not independent.
+- Fixes to the existing skills belong to this work. The list is open; the owner is naming them:
+  - F1. A model download runs in the background without regular status reports. Meanwhile the agent continues with work that does not need that model.
+  - F2. The agent neither searches for nor opens media outside the project. It works only with the project's media and what the director provided.
+  - F3. Generated images and takes are checked for quality before the director sees them, including physics: weight, contact with the ground, and scale. This holds for animation too.
+  - F4. Everything sent to local models as a prompt is in English. The agent talks to the director in the director's language. Everything else is in English.
+- The approved look is applied to generation automatically, first in every film and then in series.
 
-Owner decisions (2026-12-29):
+Split and order accepted by the owner on 2026-12-31. `docs/roadmap.md` holds the steps, which refine these parts: (1) fixes to the existing skills; (2) the adaptive film brief, stage documents and handoffs, and reviews, for every film; (3) series and the shared library in the studio; (4) leading a series through the skills, with its own reviews.
 
-- Setup belongs to the studio, not to a film. It checks in general that the studio works, once, at the first launch. Later launches open the studio and go straight to the project.
-- Models are chosen per film, and different films can use different models. This replaces the earlier choice of models during setup.
-- Steps 3 to 5 run in order, once per film. After that each scene moves at its own pace and keeps the order inside the scene.
-- When a request jumps ahead, the agent says where the film is and what is missing, and offers that step. Only the director can skip a step, explicitly, and the skip is recorded. The agent never leaves the flow on its own.
-- The order is held by instructions and by a check in the script, not by instructions alone.
-- Only jumping ahead is held back. Safe edits to the current and earlier steps still run at once. This narrows US-03 of `aimovie-skills-polish`.
-- An installed local model that produced a real result counts as confirmed, whichever model it is. Setup works on Windows.
-- The studio keeps media and references in `backend/assets/`. The agent's working files (style description, analysis, prompts, comparisons) go into the film's folder in `AIMovieProgress/`. Nothing of a project is written elsewhere in the repository.
-- Size S, quick route.
+Main tradeoff: a larger first delivery and a change to stored data, in exchange for series that are visible and manageable without the agent.
 
-Intended result: repeating the owner's Windows test, the agent goes from the first launch to an approved film plan without the owner having to ask what comes next, and `git status` shows no new files.
+Rejected: all episodes in one project, because scenes, editing, export, and the journal are built for one video; copying from the previous episode, because the copies drift apart; skills alone, because the owner wants series in the studio at once; editable documents, because the owner chose read-only ones.
 
-Main tradeoff: more work in the scripts and tests, and less freedom to experiment before planning, in exchange for a path the agent keeps to. Rejected: instructions alone, because the owner's test showed that an agent can drift from them; and a flow without skips, because it would hold back someone who arrives with finished material.
+The stress test was done inline by the interviewer. There was no independent critique.
 
-Outcome: ready-for-specify
+Outcome: ready-for-roadmap
 
-Next action: finish the draft in `docs/features/aimovie-guided-project/spec.md`.
+Next action: specify the first step of `docs/roadmap.md`.
 
 ## 8. Open questions
 
-- What exactly does the general check include? Consequence: how long the first launch takes and what "the studio works" promises | resolved 2026-12-29: the studio and ComfyUI answer and the installed models are listed; no test generations at all, because real work shows how a model performs | neskor
-- What happens to the existing download and test of Z-Image and LTX 2.3 in setup? Consequence: changes accepted behaviour of `aimovie-first-setup` | resolved 2026-12-29: the download is offered when a film chooses a missing starter model, and the test is no longer offered | neskor
-- Does the flow hold in a real session on Windows? Consequence: whether the feature is finished | nonblocking for the specification, blocking for merge | repeat the owner's test from the first launch to an approved plan | neskor
-- Where does a film started before this change enter the flow? Consequence: existing projects could be held back wrongly | resolved 2026-12-29: the agent works out the position, and the director confirms it and decides about each missing step | neskor
-- Does LASAR'S ANIME move into the new layout? Consequence: the test copy uses a slightly different folder, made by the other agent | nonblocking | inspect that copy on the Windows computer after the feature is ready | neskor
-- Does expert directing advice improve a result? Carried over from the replaced `aimovie-director` brief (`64ef6ca`), where it was blocking for that skill | nonblocking here | compare one short scene planned with and without the skill, judged blind | neskor
+- Which other fixes do the existing skills need? F1 to F4 are recorded. Consequence: later problems become new steps | nonblocking | add them to `docs/roadmap.md` | neskor
+- Who checks single frames and takes, the main agent or a subagent? Consequence: tokens against independence, and an agent sees only still frames of a video | nonblocking for the roadmap | try both on real images, including the drone | neskor
+- Which language do stage documents and spoken lines use? Consequence: F4 says everything but conversation is English, while the director reads the documents and a film's dialogue has its own language | nonblocking for the roadmap | proposed: documents in the director's language, dialogue in the film's language; ask the owner | neskor
+- Is F2 held by instructions alone or also by a technical check? Consequence: the first live test showed that an agent can drift from instructions | nonblocking for the roadmap | settle in the specification | neskor
+- Is the proposed split accepted? | resolved 2026-12-31: yes, with a quality check and automatic look added | neskor
+- Do music, intro, and the film's models belong to the shared materials? Consequence: what an episode takes from its series; today models are chosen per film | nonblocking for the roadmap | settle in the specification | neskor
+- How does an existing film become an episode? Consequence: whether finished work can start a series | nonblocking for the roadmap | settle in the specification | neskor
+- Will the T22 result be recorded? Consequence: the repository contradicts the owner's report | nonblocking | add `live-run.md` and update the task's status | neskor
