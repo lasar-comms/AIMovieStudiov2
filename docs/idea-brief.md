@@ -123,7 +123,7 @@ Next action: specify the first step of `docs/roadmap.md`.
 
 - Which other fixes do the existing skills need? F1 to F5 are recorded. Consequence: later problems become new steps | nonblocking | add them to `docs/roadmap.md` | neskor
 - Who checks single frames and takes, the main agent or a subagent? Consequence: tokens against independence, and an agent sees only still frames of a video | nonblocking for the roadmap | try both on real images, including the drone | neskor
-- Which language do stage documents and spoken lines use? Consequence: F4 says everything but conversation is English, while the director reads the documents and a film's dialogue has its own language | nonblocking for the roadmap | proposed: documents in the director's language, dialogue in the film's language; ask the owner | neskor
+- Which language do stage documents and spoken lines use? Consequence: F4 says everything but conversation is English, while the director reads the documents and a film's dialogue has its own language | nonblocking for the roadmap | resolved 2026-12-31: stage documents in English, spoken lines in the film's language (D6) | neskor
 - Is F2 held by instructions alone or also by a technical check? | resolved 2026-12-31: by both, see the [specification](./features/aimovie-thrifty-agent/spec.md) | neskor
 - Is the consistency check (F5) a separate skill or a stage with a subagent? Consequence: when it runs and how many tokens it costs | nonblocking for the roadmap | settle in the specification of its step | neskor
 - Is the proposed split accepted? | resolved 2026-12-31: yes, with a quality check and automatic look added | neskor
