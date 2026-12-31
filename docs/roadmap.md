@@ -20,7 +20,7 @@ A director makes a film or a whole series in the studio with an agent that leads
 | # | Step | Source | Size | Status |
 |---|---|---|:---:|---|
 | 1 | [Thrifty agent](./features/aimovie-thrifty-agent/): models download in the background while work goes on, and the agent stays within the project's media | [idea-brief.md](./idea-brief.md) "7. Recommendation", F1 and F2 | S | building |
-| 2 | [Reliable prompts](./features/aimovie-reliable-prompts/): every frame and clip gets the approved look automatically, and local models receive prompts only in English | [idea-brief.md](./idea-brief.md) "7. Recommendation", F4 | S | spec'd |
+| 2 | [Reliable prompts](./features/aimovie-reliable-prompts/): every frame and clip gets the approved look automatically, and local models receive prompts only in English | [idea-brief.md](./idea-brief.md) "7. Recommendation", F4 | S | building |
 | 3 | Quality check of images and takes: the director sees results already checked for physics, contact, and scale | [idea-brief.md](./idea-brief.md) "7. Recommendation", F3 | S | idea |
 | 4 | Adaptive film brief: a draft at once, few questions, and a separate list of assumptions | [idea-brief.md](./idea-brief.md) "7. Recommendation" | S | idea |
 | 5 | Series in the studio: a series groups its episodes and gives them one shared library | [idea-brief.md](./idea-brief.md) "7. Recommendation" | M | idea |
