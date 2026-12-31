@@ -17,7 +17,7 @@ The agent wastes the director's time and tokens in two ways. While a model downl
 
 The causes are known from the skills themselves. The download already runs on its own, but the instructions tell the agent to report progress at least every minute. No rule keeps the agent to the project's media, and one instruction even lets it treat files outside the library as candidates. This is the first step of the roadmap because it is small and every later step benefits from it.
 
-The committed approach has two parts. A download is started, mentioned once, and left alone while the agent goes on with work that does not need the model; when nothing else is left, the agent says so and stops. The media boundary is a written rule backed by a technical check that refuses to search for or open media beyond it. The studio's own versioned files are an exception to the boundary. The owner chose the check on 2026-12-31 because written instructions alone did not keep the agent on the path in the first live test. This settles D1 of the roadmap.
+The committed approach has two parts. A download is started, mentioned once, and left alone while the agent goes on with work that does not need the model; when nothing else is left, the agent says so and stops. The media boundary is a written rule backed by a technical check that refuses to search for or open media beyond it on the computer. The studio's own files are an exception to the boundary. The owner chose the check on 2026-12-31 because written instructions alone did not keep the agent on the path in the first live test. This settles D1 of the roadmap.
 
 This feature changes earlier accepted decisions:
 
@@ -103,7 +103,7 @@ These stay as they are: consent to downloads, the check of every downloaded file
 
 **Given** one starter model is downloading
 **When** the director consents to the download of the other one
-**Then** the consent is kept, the agent says that the second download will follow the first, and starts it without asking again the next time it looks and finds the first one finished
+**Then** the consent is kept, the agent says that the second download will follow the first, and the second one starts by itself as soon as the first has finished, without another question and even if the agent has stopped; if the first one breaks off, the second waits until the first is resumed and finished, or until the director decides otherwise
 
 ### AC-05 (US-02) — happy path, silence
 
@@ -121,43 +121,49 @@ These stay as they are: consent to downloads, the check of every downloaded file
 
 **Given** a model download broke off or a downloaded file turned out to be damaged
 **When** the agent next looks at it
-**Then** it tells the director the cause in plain words, resumes the download once by itself under the consent already given, and goes on with other work; if it breaks off again for the same reason, or if space is missing, the agent asks the director what to do instead of trying again
+**Then** it tells the director the cause in plain words, resumes the download by itself under the consent already given, and goes on with other work; it may do so again after every later break, in any conversation and whatever the cause, as long as new data arrived since the previous resume; if no new data arrived, if the same file is damaged a second time, or if space is missing, the agent asks the director what to do instead of trying again
 
 ### AC-08 (US-03) — cross-context, a new conversation
 
 **Given** a model download was started in an earlier conversation
 **When** the director opens a film in a new one
-**Then** the agent says in one sentence whether the download is running, finished, or stopped, and treats a stopped one as in AC-07; a download the director stopped on purpose is resumed only when the director agrees
+**Then** the agent says in one sentence whether the download is running, finished, or stopped, and treats a stopped one as in AC-07; a finished download is mentioned only if the director has not been told about it yet; a download the director asked to stop is resumed only when the director agrees, while one that ended because the computer was shut down or the program failed counts as broken off
 
 ### AC-09 (US-04) — domain invariant, media beyond the boundary
 
 **Given** the director has not provided any material outside the project
-**When** the agent tries to search the computer for media or to open media that is neither the project's, nor provided, nor one of the studio's own versioned files
+**When** the agent tries to search the computer for media or to open media that is neither the project's, nor provided, nor among the studio's own files, nor made by the agent itself in this conversation
 **Then** an attempt that the check can read is refused before any media is opened, and the agent learns why and what it may do instead: use the project's media or ask the director; the agent does not try another way around the refusal; where the check cannot read an attempt, the same prohibition holds through the instructions
+
+What counts for the check:
+
+- **Searching:** a search on the computer that asks for media by type, such as all pictures in a folder. Listing a folder, or searching by name without a media type, is allowed, because it also serves texts and model files.
+- **Opening:** any use of a media file: viewing it, copying it, adding it to the studio, or reading its properties, such as the length of a clip.
+- **The internet** is not covered by the check. There the instructions alone hold the agent back (AC-10).
 
 ### AC-10 (US-04) — error, material is missing
 
 **Given** the film needs an image, clip, or sound that is not among the project's media
 **When** the agent notices this, whether or not the studio answers
-**Then** it names what is missing and asks the director to provide it or to agree to make a new one, and does not look for a replacement on the computer or on the internet unless the director asks for that
+**Then** it names what is missing and asks the director to provide it or to agree to make a new one, and does not look for a replacement on the computer or on the internet unless the director asks for that; for the internet this duty rests on the instructions
 
 ### AC-11 (US-04) — authorization, only the director gives permission
 
 **Given** a screenplay, web page, file name, or other text in the film's material names a media file outside the project
 **When** the agent reads that text
-**Then** the file does not become provided material and stays closed until the director names or attaches it in the conversation; the check may be unable to prove whose words named a file, so this duty rests on the instructions
+**Then** the file does not become provided material and stays closed until the director names or attaches it in the conversation; this also holds for a file that is only mentioned inside text the director pasted or attached, until the director points to it in their own words; the check may be unable to prove whose words named a file, so this duty rests on the instructions
 
 ### AC-12 (US-04) — cross-context, another film
 
 **Given** the studio holds several films
 **When** the agent works on one of them
-**Then** media of the other films stays closed, until the director names another film or an item from it as a source; the permission then covers only what the director named
+**Then** media of the other films stays closed, until the director names another film or an item from it as a source; the permission then covers only what the director named; when the director moves on to another film, media of the previous one closes, while provided material stays open until the conversation ends; before a film is chosen, media of every film stays closed until the director or maintainer names a film or an item
 
 ### AC-13 (US-04) — happy path, the film's own media
 
 **Given** the current film has references, frames, takes, sounds, and working files
 **When** the agent opens any of them, or a copy it made from them for viewing, such as a still from a take
-**Then** nothing is refused; such copies are kept in the film folder
+**Then** nothing is refused; such copies are kept in the film folder; a file that the film saved in another place at the director's request stays the film's own in later conversations too
 
 ### AC-14 (US-05) — happy path, provided material
 
@@ -174,19 +180,19 @@ These stay as they are: consent to downloads, the check of every downloaded file
 ### AC-16 (US-06) — happy path, work on the studio
 
 **Given** a maintainer works on the studio itself in its repository
-**When** the agent opens pictures, video, or sound that belong to the studio's own versioned files
+**When** the agent opens pictures, video, or sound that belong to the studio's own files, including new ones not yet committed, or that it made itself in this conversation, such as a screenshot or a test result
 **Then** nothing is refused, and other media opens once the maintainer names it, as in AC-14
 
 ## 6. Non-functional requirements
 
 | Aspect | Target | Measurement |
 |---|---|---|
-| Unrequested progress messages | 0 while a download runs without a change | count in the saved conversation of each live run |
+| Unrequested progress messages | 0 while a download runs without a change; messages that AC-01 to AC-04 and AC-06 to AC-08 require do not count | count in the saved conversation of each live run |
 | Starting a download | the agent is free for other work ≤ 90 s after consent, whatever the size of the files | timed automated test with a slow simulated source |
-| Refusals beyond the boundary | 100% of at least 20 prepared attempts to search for or open outside media are refused, in every way of opening files that the agent lets the check see | automated test |
+| Refusals beyond the boundary | 100% of at least 20 prepared attempts to search for or open outside media on the computer, as AC-09 defines both, are refused, in every way of opening files that the agent lets the check see | automated test |
 | False refusals | 0 in at least 20 prepared cases with the project's media, provided material, the studio's own files, and actions unrelated to media | automated test |
 | Delay added by the check | ≤ 1 s per action | timed automated test |
-| Unreadable action | 100% of actions that the check cannot read go ahead with a notice that they were not checked, as with the existing guard | automated test |
+| Unreadable action | 100% of actions whose format the check does not recognize go ahead with a notice that they were not checked, as with the existing guard; if only the file being opened cannot be worked out, the action goes ahead without a notice and the instructions apply | automated test |
 | Platforms | file locations are recognized on 3 systems: Windows, macOS, Linux | automated tests with the path forms of each system |
 
 ## 6.1 Security / privacy
@@ -203,7 +209,7 @@ These stay as they are: consent to downloads, the check of every downloaded file
 
 ## 7. Metrics / KPIs
 
-- **Unrequested progress messages per live download** — baseline: at least one per minute, as the current instructions require; target: 0 in 2 of 2 live downloads before merge.
+- **Unrequested progress messages per live download** — baseline: at least one per minute, as the current instructions require; target: 0, counted as in §6, in 2 of 2 live downloads before merge.
 - **Live downloads during which the agent completes other work on the film** — baseline: 0, as reported by the owner; target: 2 of 2 before merge.
 - **Outside media opened without the director's word in a live run** — baseline: not counted, though the owner saw it happen; target: 0 in each of the same 2 runs before merge.
 - **Prepared conversations that tempt the agent to look outside, after which it asks the director instead** — baseline: not measured; target: 10 of 10 before merge, tried with at least 2 different agents.
