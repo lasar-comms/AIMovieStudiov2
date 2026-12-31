@@ -133,6 +133,269 @@ sequenceDiagram
 
 Generation permitted without an approved look omits the look component. A separate retry resolves current inputs anew. Provider retries and future long-take children of an admitted request reuse that request's prepared input. An explicit source reference to another film blocks before reading a foreign look or creating a model job.
 
+### F1 — Generate or regenerate a frame
+
+```mermaid
+sequenceDiagram
+    actor Director
+    participant UI as UI
+    participant S as Service
+    participant D as Data store
+    participant X as External system
+    Note over Director,UI: Precondition — SCR-02 is open and the stage permits frame generation
+    Director->>UI: Generate or regenerate the shot frame
+    UI->>S: Submit the film, shot, model and current generation inputs
+    S->>D: Resolve project and shot identity and read the effective approval
+    D-->>S: Return project context and optional approved look
+    alt The film has an approved look
+        S->>S: Apply the approved style and keep requested subjects and action
+    else The film has no approved look
+        S->>S: Prepare without an added look
+    end
+    S->>S: Validate all model-facing text and freeze the prepared inputs
+    alt Preparation succeeds
+        S->>X: Submit the frame request to the selected destination
+        X-->>S: Return the generation reference
+        S-->>UI: Return the generation reference
+        UI-->>Director: Show normal frame progress on SCR-02
+    else Preparation fails
+        S-->>UI: Return a reason and normal retry guidance
+        UI-->>Director: Show the preparation failure on SCR-02
+    end
+    Note over UI,S: Postcondition — A prepared frame request proceeds or the Director can retry
+```
+
+The Director generates or regenerates a frame from the storyboard. The service loads the current film's effective approval. Where style instructions conflict, the approved look controls the style and the subjects and action stay intact. A permitted generation with no approved look proceeds without one. Successful preparation starts the selected model. Failed preparation leaves the Director in the storyboard with retry guidance.
+
+### F2 — Generate or regenerate a clip
+
+```mermaid
+sequenceDiagram
+    actor Director
+    participant UI as UI
+    participant S as Service
+    participant D as Data store
+    participant X as External system
+    Note over Director,UI: Precondition — SCR-03 is open and the stage permits clip generation
+    Director->>UI: Request a clip, retake or long take
+    UI->>S: Submit the film, shot, clip inputs and chosen model
+    S->>D: Resolve the film and read the current effective approval
+    D-->>S: Return the approval when present
+    alt An approved look applies
+        S->>S: Resolve style conflicts while preserving motion, subjects and action
+    else No approved look applies
+        S->>S: Prepare without an added look
+    end
+    S->>S: Prepare and validate every requested segment and prompt-only keyframe
+    alt Any required prompt fails preparation
+        S-->>UI: Return the reason and normal retry guidance before starting any job
+        UI-->>Director: Show the failure on SCR-03
+    else All required prompts are ready
+        S->>S: Bind prepared text, workflow revisions and driver destinations
+        Note right of S: Retains prepared inputs in existing job state for delayed children
+        S->>X: Dispatch the clip or first ready child
+        X-->>S: Return the generation reference
+        S-->>UI: Return the generation reference
+        UI-->>Director: Show normal clip progress on SCR-03
+    end
+    Note over UI,S: Postcondition — Jobs only start after the entire request passes preparation
+```
+
+The Director starts or repeats a clip, retake or long take in the clip workspace. The service applies the approved style and preserves motion, subjects and action. It omits the look where the stage permits generation without one. Every needed keyframe and segment is checked before the first dispatch. A preparation error leaves the Director in the clip workspace with a reason and retry guidance. Successful preparation stores the inputs needed for delayed children.
+
+### F3 — Prepare English instructions for a local model
+
+```mermaid
+sequenceDiagram
+    actor Director
+    participant UI as UI
+    participant S as Service
+    participant D as Data store
+    participant X as External system
+    Note over Director,UI: Precondition — SCR-02 or SCR-03 is open and a local model is selected
+    Director->>UI: Describe the shot in the Director's language and start generation
+    UI->>S: Send the shot description and generation request
+    S->>D: Read film context and optional approved look
+    D-->>S: Return context for the requested film
+    S->>S: Assemble instruction fields including studio and driver additions
+    S->>S: Protect dialogue, proper names, on-screen text and control tokens
+    S->>S: Prepare and verify English instructions locally
+    alt English instructions and literal text are verified
+        S->>X: Submit validated instructions with literal text restored
+        X-->>S: Return the generation reference
+        S-->>UI: Return the generation reference
+        UI-->>Director: Show normal progress in the originating workspace
+    else Preparation or preservation cannot be verified
+        S-->>UI: Return a safe reason and normal retry guidance
+        UI-->>Director: Show the failure in the originating workspace
+    end
+    Note over UI,S: Postcondition — The local model receives compliant text or no job starts
+```
+
+From the storyboard or clip workspace the Director enters a description in their language. The service assembles all model-facing text, including studio additions, and prepares the instructions locally. Dialogue, names and intended on-screen text retain their exact wording. When a stage permits generation without an approved look, English instructions are still required. If preparation or preservation cannot be verified, the model receives no job and the Director gets retry guidance in the same workspace.
+
+### F4 — Recover from a preparation failure
+
+```mermaid
+sequenceDiagram
+    actor Director
+    participant UI as UI
+    participant S as Service
+    participant D as Data store
+    participant X as External system
+    Note over Director,UI: Precondition — Preparation failed on SCR-02 or SCR-03
+    S-->>UI: Explain why preparation failed and how to retry
+    UI-->>Director: Show the reason on the originating screen
+    Note over UI,S: No job was started and no model was substituted
+    Director->>UI: Correct inputs if needed and use the normal generation action
+    UI->>S: Submit a fresh request with current inputs
+    S->>D: Resolve this request's film and latest effective approval
+    D-->>S: Return current context
+    S->>S: Prepare the final prompt anew
+    alt Preparation now succeeds
+        S->>X: Start the selected model with the new prepared prompt
+        X-->>S: Return the generation reference
+        S-->>UI: Return the generation reference
+        UI-->>Director: Show normal generation progress
+    else Preparation still fails
+        S-->>UI: Return the current reason and retry guidance
+        UI-->>Director: Keep the failure visible in the same workspace
+    end
+    Note over UI,S: Postcondition — The retry uses current inputs and cannot reuse a failed preparation
+```
+
+A missing required look component or unverifiable English instructions stops the request before model startup. The originating workspace shows the reason and normal retry instructions. The Director may correct inputs and start again. Each attempt rebuilds the prompt using current inputs and the selected model, then either proceeds or reports the remaining problem in the same workspace.
+
+### F5 — Isolate film looks and dispatch queued work
+
+```mermaid
+sequenceDiagram
+    actor Director
+    participant UI as UI
+    participant S as Service
+    participant D as Data store
+    participant X as External system
+    Note over Director,UI: Precondition — Select a film in SCR-01 and open SCR-02 or SCR-03
+    Director->>UI: Open a film and request generation
+    UI->>S: Submit the shot, film and any explicit look source
+    S->>D: Resolve the requested film and check source ownership
+    D-->>S: Return the resolved film identity and trusted access evidence when available
+    alt Explicit foreign source and access is not established
+        S-->>UI: Reject generically without reading foreign look text
+        UI-->>Director: Show rejection on the originating screen
+    else Explicit foreign source from an accessible film
+        S-->>UI: Reject with the current-film look rule
+        UI-->>Director: Show rejection on the originating screen
+    else Current-film source or ordinary mention in shot text
+        S->>D: Read this film's effective approval
+        D-->>S: Return optional approval for this request
+        S->>S: Prepare inputs and bind this film, approval and destinations
+        Note right of S: Retains admitted request and child inputs in existing job state
+        S-->>UI: Return normal progress and job reference
+        Director->>UI: Switch films or change the approved look
+        UI->>S: Check the original job reference for progress
+        S->>S: Check job, child and attempt key before advancing delayed work
+        alt Child already admitted or job terminal
+            S-->>UI: Return recorded progress or terminal outcome
+        else Next child is ready
+            S->>X: Dispatch child using the admitted workflow and prepared inputs
+            X-->>S: Return child outcome or progress reference
+            alt Eligible transient segment failure
+                Note over S,X: Retry once per failed segment under existing job progression
+                S->>S: Check and claim the next attempt key
+                S->>X: Retry with the same prepared bundle and a new seed
+                X-->>S: Return retry outcome or progress reference
+            end
+            alt Retry exhausted or pinned destination unavailable
+                S->>S: Record terminal failure and stop further dispatch
+                Note right of S: Terminal job state retains failure for later status reads
+                opt Completed segments can be recovered
+                    S->>D: Save the existing partial take
+                    Note over S,D: Persists partial take in the original film
+                end
+            else Child advances or completes
+                S->>S: Record the child reference or outcome in job state
+            end
+            S-->>UI: Return original job progress or final outcome
+        end
+        opt Director makes a separate generation or regeneration request
+            UI->>S: Submit a fresh request for the newly selected shot and film
+            S->>D: Read the effective approval for that request's film
+            D-->>S: Return current context independently of the queued request
+        end
+    end
+    Note over UI,S: Postcondition — Each request stays bound to its own film and effective approval
+```
+
+The Director opens a film and generates from its storyboard or clip workspace. Explicit foreign sources stop before dispatch. If access to the other film is unverified, the rejection is generic and no foreign look is read. With confirmed access, the rejection can explain the current-film rule. Ordinary mentions are still shot text. For an admitted request, changing the approved look or switching films leaves the original job binding intact. A repeated status check returns the recorded state or advances one eligible child. An eligible segment failure is retried once with the same prepared instructions. After retry exhaustion or loss of the pinned destination, the job reports terminal failure and retains any recoverable partial clip. A separate generation reads the selected film's current approval independently.
+
+### F6 — Synchronise the approved look
+
+```mermaid
+sequenceDiagram
+    actor Director
+    participant C as Client
+    participant J as Data store (journal)
+    participant S as Service
+    participant D as Data store (private approval)
+    Note over Director,C: Precondition — Guided approval runs through the existing client gateway
+    alt Legacy record has unambiguous approved visual text
+        C->>C: Reuse the exact approved visual text
+    else New approval or legacy text needs confirmation
+        C-->>Director: Ask to confirm the visual text
+        Director->>C: Approve the visual text
+    end
+    C->>J: Record the approval and mark synchronisation pending
+    Note over C,J: Persists approval and pending status in the film journal
+    C->>S: Synchronise the approved text and revision for the resolved film
+    S->>D: Resolve project identity and compare revisions in one write decision
+    alt Project identity mismatches or revision is stale or conflicting
+        S-->>C: Return a safe rejection without changing the effective approval
+        C-->>Director: Show that the approval is pending reconciliation
+    else Private write cannot complete
+        D-->>S: Report write failure
+        S-->>C: Return a recoverable sync failure
+        C-->>Director: Show that the approval is pending reconciliation
+    else Same revision and content already effective
+        D-->>S: Return the effective revision without rewriting it
+        S-->>C: Confirm that revision
+        C->>J: Record confirmed synchronisation
+        Note over C,J: Persists the journal sync result
+    else Newer approval is valid
+        S->>D: Atomically replace the private approval record
+        Note over S,D: Persists the effective project approval keyed by film identity
+        D-->>S: Confirm the committed revision
+        S-->>C: Confirm that revision
+        C->>J: Record confirmed synchronisation
+        Note over C,J: Persists the journal sync result
+    end
+    Note over C,S: Postcondition — Effective approval changes only after a confirmed private write
+```
+
+The guided client uses exact approved visual text when it is unambiguous, or asks the Director to confirm the text. It records a pending revision and sends it through the gateway. A valid newer revision becomes effective after the private record is committed. Repeating the same revision and text confirms the existing record. A mismatched project, stale or conflicting revision, or failed write leaves the prior effective approval in place. If no effective approval exists, generation follows the stage's normal no-look rule.
+
+### Use-case and acceptance coverage
+
+| Item | Runtime flow or branch |
+|---|---|
+| US-01 | F1 — SCR-02 frame generation and regeneration |
+| US-02 | F2 — SCR-03 clip generation, retake and long-take preparation |
+| US-03 | F3 — SCR-02 or SCR-03 local instruction preparation |
+| US-04 | F4 — failure feedback and fresh attempt from the originating workspace |
+| US-05 | F5 — explicit-source checks, project switching and queued execution, with F6 supplying the effective approval |
+| AC-01 | F1 — approved-look branch and frame dispatch |
+| AC-02 | F2 — approved-look branch preserves the clip's requested motion and action |
+| AC-03 | F3 — English verification and literal restoration before dispatch, with a failure branch |
+| AC-04 | F4 — stop before dispatch, explain failure and prepare anew on retry; F2 preflights the entire multi-job request |
+| AC-05 | F5 — explicit foreign source with unverified access |
+| AC-06 | F5 — current-film source and independent lookup on a separate request after switching films |
+| AC-07 | F5 — reject an explicit accessible foreign source and allow ordinary shot-text mentions through normal preparation |
+| AC-08 | F1 and F2 — no-look branches when the stage permits generation; F3 — same English requirement when approval is absent |
+| AC-09 | F1 and F2 — approved style controls conflicts while requested subjects and action survive |
+| AC-10 | F5 — original job uses bound context after switching films or changing approval, and a separate request loads its own current context |
+
+**Runtime follow-up.** The current polling-driven long-take tracker retains terminal failure and recoverable partial results. This is the failure sink for F5. A broker, dead-letter queue and new backoff policy would require a separate architecture decision. Define the exact claim and attempt-key representation in data-model and retain the existing segment retry limit.
+
 ## 7. Deployment view
 
 The rollout reuses the existing Studio API, web app, CLI, vault and configured generation destinations. Put approved-look files under a server-private namespace within the existing persistent volume and deny that namespace through the static asset boundary. Preserve existing public media paths. The default Compose deployment uses loopback access.
