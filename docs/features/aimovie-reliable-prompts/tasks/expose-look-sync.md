@@ -9,8 +9,8 @@ files_hint: ["backend/api/routes_projects.py", "backend/tests/test_approved_look
 owner: "<TBD lead>"
 estimate: "5h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 dod: "Approval endpoint contract tests cover a newer write, an exact repeat, invalid identity, a stale or conflicting revision and an unavailable write while the prior approval remains effective."
 file: "docs/features/aimovie-reliable-prompts/tasks/expose-look-sync.md"
 ---

@@ -37,7 +37,7 @@ test('every operation of the schema has exactly one step rule or is never held b
     else if (stored[name]) assert.deepEqual(rule, { storing: true, usedAtStep: stored[name] }, name);
     else if (name === 'generate_image') assert.deepEqual(rule, { choices: ['reference', 'frame'] });
     else if (name === 'start_audio_job') assert.deepEqual(rule, { choices: ['video', 'sound'] });
-    else if (name === 'generate_tts') assert.deepEqual(rule, { refused: true });
+    else if (['generate_tts', 'bind_approved_look', 'sync_approved_look'].includes(name)) assert.deepEqual(rule, { refused: true });
     else {
       assert.deepEqual(rule, { flowStep: null }, name);
       assert.ok(['read', 'jobCheck', 'studioWide'].includes(operationClasses[name]), name + ' changes the film without a step');

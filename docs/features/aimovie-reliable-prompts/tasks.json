@@ -177,7 +177,7 @@
         "backend/tests/test_approved_look_api.py"
       ],
       "file": "docs/features/aimovie-reliable-prompts/tasks/expose-look-sync.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T9",

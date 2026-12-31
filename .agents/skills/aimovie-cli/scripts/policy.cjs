@@ -25,6 +25,7 @@ const groups = {
     check_long_take_status check_analysis_status check_render_status get_audio_job_status
     get_render_status download_video`,
   export: 'render_timeline export_edl export_xml',
+  look: 'bind_approved_look sync_approved_look',
   studioWide: `save_api_key delete_api_key save_comfy_config upload_lora upload_model upload_model_to_subdir
     register_workflow delete_workflow`,
 };
@@ -102,7 +103,7 @@ const isTrue = (value) => [true, 'true', '1', 1, 'on', 'yes', 'y', 't'].includes
 function stepOf(operation, { body, form, save, purpose, scene, before } = {}) {
   const kind = operationClasses[operation];
   if (!kind) return null;
-  if (operation === 'generate_tts') return { refused: true };
+  if (operation === 'generate_tts' || kind === 'look') return { refused: true };
   if (['read', 'jobCheck', 'studioWide'].includes(kind)) return { flowStep: null };
   if (storedForStep.has(operation)) return { storing: true, usedAtStep: storedForStep.get(operation) };
   if (purposes[operation]) {

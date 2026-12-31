@@ -1307,6 +1307,10 @@ async function call(name, args = {}, internal = {}) {
     refuse('operation.unclassified', 'Angles belong to a shot, which only the job command knows. Use job with body.shot_id',
       { operation: name, useInstead: 'job' });
   }
+  if (baseClass === 'look' && !internal.skipGuard) {
+    refuse('operation.unclassified', 'The studio takes the look from the approved idea in the journal',
+      { operation: name, useInstead: 'sync-look' });
+  }
   if (name === 'create_project' && !internal.skipGuard) {
     refuse('operation.unclassified', 'Use the project command, which also starts the journal of the film',
       { operation: name, useInstead: 'project' });

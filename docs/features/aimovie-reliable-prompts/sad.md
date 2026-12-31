@@ -221,7 +221,7 @@ sequenceDiagram
     S->>S: Protect dialogue, proper names, on-screen text and control tokens
     S->>S: Check that the instructions are in English
     alt English instructions and literal text are verified
-        S->>X: Submit validated instructions with literal text restored
+        S->>X: Submit validated instructions with literal text intact
         X-->>S: Return the generation reference
         S-->>UI: Return the generation reference
         UI-->>Director: Show normal progress in the originating workspace

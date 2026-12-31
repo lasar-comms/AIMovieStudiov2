@@ -25,6 +25,7 @@ load_dotenv()
 
 from core.gateway_guard import GatewayGuard
 from core.logic.approved_look import is_private_asset_path
+from core.studio_error import StudioError, studio_error_response
 
 VAULT_DIR = Path(__file__).parent / "assets"
 VAULT_DIR.mkdir(parents=True, exist_ok=True)
@@ -50,6 +51,8 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
 )
+
+app.add_exception_handler(StudioError, studio_error_response)
 
 # Added before CORS, so it runs inside it and a refusal carries the CORS headers too.
 app.add_middleware(GatewayGuard)

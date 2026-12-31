@@ -31,7 +31,7 @@ Example continued-status input to `resume --once`
 Example existing gateway error shape for failed preparation
 
 ```json
-{"code":"studio.request_failed","message":"The studio could not verify English instructions while preserving literal text. Review the shot description and generate again.","details":{"status":422}}
+{"code":"studio.request_failed","message":"Instructions for a local model must be in English. Translate these words and generate again: туман над річкою","details":{"status":422}}
 ```
 
 ## Guided look approval

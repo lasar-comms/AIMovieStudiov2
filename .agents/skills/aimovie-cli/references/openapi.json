@@ -92,6 +92,68 @@
         ]
       }
     },
+    "/api/projects/{project_id}/approved-look": {
+      "put": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Sync Approved Look",
+        "description": "Make an approved film look effective for generation.",
+        "operationId": "sync_approved_look_api_projects__project_id__approved_look_put",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookApprovalSync"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/approved-look/bind": {
+      "post": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Bind Approved Look",
+        "description": "Return the stable identity of a film without a creation date, after the director confirmed it.",
+        "operationId": "bind_approved_look_api_projects__project_id__approved_look_bind_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookBinding"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects/{project_id}/agent-files": {
       "get": {
         "tags": [
@@ -3607,6 +3669,67 @@
         ],
         "title": "LongTakeRequest",
         "description": "Request to generate a long take via keyframe interpolation.\n\nMultiple keyframes are interpolated pairwise using FLF2V,\nthen stitched together with ffmpeg into a single continuous video.\n\nEach keyframe can be defined by an image, a prompt, or both:\n- Image only: FLF2V interpolates between the images\n- Prompt only: An image is generated via T2I from the prompt, then FLF2V\n- Both: FLF2V uses the image, prompt enriches the segment description\n\nPer-keyframe prompts follow the MiniMax H3 Director Chain pattern:\n- `prompt` is the global prompt (scene context, overall action)\n- `keyframe_prompts[i]` describes what happens *by* keyframe i\n- Segment between KF[i] and KF[i+1] uses: global_prompt + keyframe_prompts[i+1]"
+      },
+      "LookApprovalSync": {
+        "properties": {
+          "approval_revision": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Approval Revision"
+          },
+          "look_text": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Look Text"
+          },
+          "project_created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Created At"
+          },
+          "legacy_instance_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legacy Instance Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "approval_revision",
+          "look_text"
+        ],
+        "title": "LookApprovalSync"
+      },
+      "LookBinding": {
+        "properties": {
+          "confirmed": {
+            "type": "boolean",
+            "const": true,
+            "title": "Confirmed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "confirmed"
+        ],
+        "title": "LookBinding"
       },
       "MultiAngleRequest": {
         "properties": {

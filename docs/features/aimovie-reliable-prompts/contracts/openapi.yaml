@@ -20,7 +20,7 @@ paths:
       description: Film ownership is resolved from the shot; an explicit project must match. Regeneration is
         another admission. Resolve the film from trusted records and snapshot its effective approval at admission.
         The approved look controls conflicting visual style. Preserve subjects and action. Local model instructions,
-        including studio and driver additions, are verified in English with literal film text restored. When
+        including studio and driver additions, are checked to be in English, and literal film text is kept. When
         generation is permitted with no effective approval, omit the look. Workflow-specific and driver-specific
         final-text checks still apply.
       operationId: generate_shot_frame_api_shots_frame_post
@@ -61,7 +61,7 @@ paths:
       description: Resolve the source shot within the bound film. Keep the existing variation result envelope.
         Resolve the film from trusted records and snapshot its effective approval at admission. The approved
         look controls conflicting visual style. Preserve subjects and action. Local model instructions, including
-        studio and driver additions, are verified in English with literal film text restored. When generation
+        studio and driver additions, are checked to be in English, and literal film text is kept. When generation
         is permitted with no effective approval, omit the look. Workflow-specific and driver-specific final-text
         checks still apply.
       operationId: generate_shot_variation_api_shots_variation_post
@@ -107,7 +107,7 @@ paths:
         variant separately in the release inventory. Resolve film ownership from trusted source context when
         bound. Resolve the film from trusted records and snapshot its effective approval at admission. The approved
         look controls conflicting visual style. Preserve subjects and action. Local model instructions, including
-        studio and driver additions, are verified in English with literal film text restored. When generation
+        studio and driver additions, are checked to be in English, and literal film text is kept. When generation
         is permitted with no effective approval, omit the look. Workflow-specific and driver-specific final-text
         checks still apply.
       operationId: generate_camera_angles_api_shots_angles_post
@@ -152,8 +152,8 @@ paths:
       summary: Generate Shot Video
       description: Keep the existing clip admission and take allocation. Resolve the film from trusted records
         and snapshot its effective approval at admission. The approved look controls conflicting visual style.
-        Preserve subjects and action. Local model instructions, including studio and driver additions, are verified
-        in English with literal film text restored. When generation is permitted with no effective approval,
+        Preserve subjects and action. Local model instructions, including studio and driver additions, are checked to be
+        in English and literal film text is kept. When generation is permitted with no effective approval,
         omit the look. Workflow-specific and driver-specific final-text checks still apply.
       operationId: generate_shot_video_api_shots_video_post
       requestBody:
@@ -195,7 +195,7 @@ paths:
       description: Prepare the effective instructions for this retake using the chosen model and current film.
         Resolve the film from trusted records and snapshot its effective approval at admission. The approved
         look controls conflicting visual style. Preserve subjects and action. Local model instructions, including
-        studio and driver additions, are verified in English with literal film text restored. When generation
+        studio and driver additions, are checked to be in English, and literal film text is kept. When generation
         is permitted with no effective approval, omit the look. Workflow-specific and driver-specific final-text
         checks still apply.
       operationId: generate_retake_api_shots_retake_post
@@ -291,8 +291,8 @@ paths:
       description: Preflight all segments and prompt-only keyframes. Freeze each child’s destination, workflow
         and text before starting any child. Resolve the film from trusted records and snapshot its effective
         approval at admission. The approved look controls conflicting visual style. Preserve subjects and action.
-        Local model instructions, including studio and driver additions, are verified in English with literal
-        film text restored. When generation is permitted with no effective approval, omit the look. Workflow-specific
+        Local model instructions, including studio and driver additions, are checked to be in English and literal
+        film text is kept. When generation is permitted with no effective approval, omit the look. Workflow-specific
         and driver-specific final-text checks still apply.
       operationId: generate_long_take_api_shots_long_take_post
       requestBody:
@@ -340,7 +340,7 @@ paths:
         local instruction preparation. Retain the existing optional array body. Resolve the film from trusted
         records and snapshot its effective approval at admission. The approved look controls conflicting visual
         style. Preserve subjects and action. Local model instructions, including studio and driver additions,
-        are verified in English with literal film text restored. When generation is permitted with no effective
+        are checked to be in English, and literal film text is kept. When generation is permitted with no effective
         approval, omit the look. Workflow-specific and driver-specific final-text checks still apply.
       operationId: generate_image_api_generate_image_post
       parameters:
@@ -435,8 +435,8 @@ paths:
       description: Use trusted project context if film-bound. Standalone input omits project context and follows
         local instruction preparation. Resolve the film from trusted records and snapshot its effective approval
         at admission. The approved look controls conflicting visual style. Preserve subjects and action. Local
-        model instructions, including studio and driver additions, are verified in English with literal film
-        text restored. When generation is permitted with no effective approval, omit the look. Workflow-specific
+        model instructions, including studio and driver additions, are checked to be in English and literal film
+        text is kept. When generation is permitted with no effective approval, omit the look. Workflow-specific
         and driver-specific final-text checks still apply.
       operationId: render_video_api_render_video_post
       parameters:
@@ -1661,8 +1661,6 @@ components:
       required:
       - approval_revision
       - look_text
-      - project_created_at
-      - legacy_instance_id
       properties:
         approval_revision:
           $ref: '#/components/schemas/ApprovalRevision'
@@ -1679,13 +1677,15 @@ components:
           - 'null'
       additionalProperties: false
       oneOf:
-      - properties:
+      - required: [project_created_at]
+        properties:
           project_created_at:
             type: string
             minLength: 1
           legacy_instance_id:
             type: 'null'
-      - properties:
+      - required: [legacy_instance_id]
+        properties:
           project_created_at:
             type: 'null'
           legacy_instance_id:
@@ -1766,6 +1766,5 @@ components:
             preparationFailed:
               value:
                 code: generation.prompt_preparation_failed
-                message: The studio could not verify English instructions while preserving literal text. Review
-                detail: The studio could not verify English instructions while preserving literal text. Review
-                  the shot description and use Generate again.
+                message: "Instructions for a local model must be in English. Translate these words and use Generate again: туман над річкою"
+                detail: "Instructions for a local model must be in English. Translate these words and use Generate again: туман над річкою"
