@@ -14,10 +14,8 @@ const data = Buffer.alloc(2048, 42);
 // process of their own. "agreed" adds agreements that no download uses yet, as {number, model}.
 async function downloadStudio(t, places = {}, { agreed = [], routes = {} } = {}) {
   const directory = await fs.realpath(await fs.mkdtemp(join(tmpdir(), 'aimovie-downloads-')));
-  t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 5 }));
   const files = Object.fromEntries(['image', 'video'].map((model) => ['/fake_' + model, { data, ...routes[model] }]));
   const server = await startFileSource(files);
-  t.after(server.stop);
   const inside = (one) => one && { folder: directory, source: server.url + '/fake_' + (one.model ?? 'image'), ...one };
   const record = downloadsRecord({ current: inside(places.current), waiting: inside(places.waiting), givenUp: (places.givenUp ?? []).map(inside) });
   for (const one of agreed) record.consents.push(...downloadsRecord({ current: inside(one) }).consents);
@@ -58,11 +56,18 @@ async function downloadStudio(t, places = {}, { agreed = [], routes = {} } = {})
   const options = { directory, inspect, launch, sources, storage: async () => ({ path: directory, free: state.free }),
     processIdentity: async () => (alive() || state.process ? 'fixture' : null), signal: () => workers.at(-1).controller.abort() };
   const settle = () => Promise.all(workers.map(({ worker }) => worker));
+  const checks = [];
   t.after(async () => {
-    for (const { controller } of workers) controller.abort();
-    await settle();
+    try {
+      for (const check of checks) await check();
+    } finally {
+      for (const { controller } of workers) controller.abort();
+      await settle();
+      await server.stop();
+      await fs.rm(directory, { recursive: true, force: true });
+    }
   });
-  return { directory, routes: files, options, state, read, save, settle, setup, text: () => fs.readFile(file, 'utf8'),
+  return { directory, routes: files, options, state, checks, read, save, settle, setup, text: () => fs.readFile(file, 'utf8'),
     requests: () => server.requests.map(({ path }) => path), start: () => setup.downloadStart(options) };
 }
 

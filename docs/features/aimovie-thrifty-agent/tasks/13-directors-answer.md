@@ -9,8 +9,8 @@ files_hint: [".agents/skills/aimovie-start/scripts/setup.cjs", ".agents/skills/a
 owner: "neskor"
 estimate: "M"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T13 — Carry out the director's answer about a download
@@ -141,3 +141,7 @@ No DB changes. The feature stores local JSON files:
 - [ ] `setup-instructions.test.cjs` passes
 - [ ] no command deletes a partial file
 - [ ] the whole suite passes, `node --test "tests/skills/*.test.cjs"`. The repository has no lint or vet command for these scripts
+
+## Decision on the full queue
+
+The contract named no code for resuming a given-up download while another one is unfinished and a third already waits. It is now refused with `download.waits_for_current`, and nothing changes. This is the cautious choice made during implementation. **The owner has not confirmed it yet.**

@@ -19,15 +19,18 @@ const removed = [...compatibility.matchAll(/`([a-z]+\.[a-z_]+)`/g)].map((match) 
 const downloads = section(read(path.join(repo, 'docs/features/aimovie-thrifty-agent/contracts/cli.md')), '## 2. Model downloads');
 const isCode = (row) => /^[a-z]+\.[a-z_]+$/.test(row);
 const codes = [...new Set([...rows(contract.split('## 10. Error codes')[1].split('## 11.')[0]), ...rows(guided.split('### `answer`')[1]).filter(isCode),
-  ...rows(downloads.split('### `download start`')[1].split('### ')[0]).filter(isCode)])]
+  ...rows(downloads).filter((row) => isCode(row) && row !== 'next.move')])]
   .filter((code) => !removed.includes(code));
 
 test('every contract command is documented and recognized by the CLI', (t) => {
   const guide = read(path.join(skill, 'references/setup.md'));
+  const bare = (command) => command.replace(/ \[?--model M\]?$/, '');
   const table = guided.split('### `status`')[0];
   const current = [...table.matchAll(/^\| (`[^|]+`) \|/gm)].flatMap(([, cell]) => cell.split(', ').map((name) => name.slice(1, -1)));
+  const added = rows(downloads.split('### `download status`')[0]).filter((command) => !current.map(bare).includes(bare(command)));
+  assert.deepEqual(added, ['download resume', 'download give-up']);
+  current.push(...added);
   const documented = rows(section(guide, '## Command reference'));
-  const bare = (command) => command.replace(/ \[?--model M\]?$/, '');
   assert.ok(current.includes('skip-check'));
   for (const command of current) assert.ok(documented.map(bare).includes(bare(command)), command);
   assert.equal(documented.length, current.length);
@@ -36,6 +39,7 @@ test('every contract command is documented and recognized by the CLI', (t) => {
   for (const command of documented) {
     const args = command.replace('[--model M]', '').replace('--model M', '--model image').trim().split(' ');
     const input = command === 'answer' ? { answer: 'engine_installed', value: true, words: 'Yes' }
+      : ['download resume', 'download give-up'].includes(command) ? { downloadId: 'download-00000000-0000-4000-8000-000000000001', words: 'Yes' }
       : command === 'skip-check' ? { words: 'Skip it' }
       : command === 'consent' ? { offerId: 'offer-00000000-0000-4000-8000-000000000001', words: 'Yes' } : undefined;
     const run = spawnSync(process.execPath, [path.join(skill, 'scripts/setup.cjs'), ...args], {

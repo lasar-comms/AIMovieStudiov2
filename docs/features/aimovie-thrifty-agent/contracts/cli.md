@@ -141,7 +141,7 @@ Input: `{"downloadId": "download-<uuid>", "words": "..."}`. The director agreed 
 |---|---|
 | `download.changed` | The ID names no unfinished, waiting, or given-up download. Look again with `download status` |
 | `download.not_enough_space` | The space is still missing. `details.volumes` |
-| `download.waits_for_current` | The named one waits, and the current one is unfinished. Resume or give up the current one first. `details.downloadId` |
+| `download.waits_for_current` | The named one waits, and the current one is unfinished. Resume or give up the current one first. `details.downloadId`. The same code answers for a given-up download while another one already waits, because the queue holds one |
 
 The other codes of `download start` apply too, except `download.ask_director`.
 

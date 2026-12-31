@@ -655,8 +655,7 @@ function saveDecision(old, directory, change) {
   return rules.updateRecord((record) => key(record) === key(old) ? { id: change(record, new Date().toISOString()) ?? null } : null, directory);
 }
 
-function resumeCurrent(record, plan, context, words, at) {
-  const { download } = record;
+function resumeDownload(record, download, plan, context, words, at) {
   markInstalled(record, download.consentId, context, at);
   const files = fileRows(record, plan.items);
   return rules.resumeDownload(record, download, { files, words, at, received: rules.receivedAmount(record, { ...download, files }, onDisk) });
@@ -725,7 +724,7 @@ async function decideStart(old, directory, options) {
       markInstalled(record, queued.consent.id, context, at);
       rules.queueDownload(record, { consentId: queued.consent.id, files: fileRows(record, queued.items) }, at);
     }
-    if (resumed) return resumeCurrent(record, resumed, context, undefined, at);
+    if (resumed) return resumeDownload(record, record.download, resumed, context, undefined, at);
     if (!starts) return null;
     markInstalled(record, starts.consent.id, context, at);
     record.download = { id: 'download-' + randomUUID(), consentId: starts.consent.id, startedAt: at, files: fileRows(record, starts.items) };
@@ -774,25 +773,109 @@ async function decideAndLaunch(decide, options) {
 
 const downloadStart = (options = {}) => decideAndLaunch(decideStart, options);
 
+function readDecision(input) {
+  if (!rules.object(input) || Object.keys(input).length !== 2 || !rules.text(input.words)
+    || !/^download-[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(input.downloadId ?? '')) {
+    throw inputError('Expected downloadId and the director’s words.');
+  }
+  return input;
+}
+
+const downloadChanged = () => new rules.SetupError('download.changed', 'This download is no longer open.', {}, 2);
+
+const waitsFor = ({ id }) => new rules.SetupError('download.waits_for_current',
+  'Another download comes first.', { downloadId: id }, 2);
+
+async function requireSpace(record, items, options) {
+  const volumes = await plannedSpace(record, items, options.storage ?? volumeAt);
+  if (volumes.some(({ missing }) => missing !== 0)) throw notEnoughSpace(volumes);
+}
+
+// The director agreed to go on with the named download. This covers one resume and lifts an earlier stop.
+async function downloadResume(input, options = {}) {
+  const { downloadId, words } = readDecision(input);
+  return decideAndLaunch(async (old, directory) => {
+    const running = await downloadLife(old?.download, options.processIdentity ?? actualProcessIdentity) !== 'ended';
+    const current = old?.download && !rules.isFinished(old, old.download) ? old.download : null;
+    const named = old && places(old).find(({ id }) => id === downloadId);
+    if (!named || (named === old.download && !running && !current)) throw downloadChanged();
+    if (named === old.download && running) return { id: null };
+    if (named === old.waitingDownload) {
+      if (current || running) throw waitsFor(old.download);
+      await requireSpace(old, unfinishedItems(old, named), options);
+      return saveDecision(old, directory, (record, at) => {
+        const received = rules.receivedAmount(record, record.waitingDownload, onDisk);
+        record.waitingDownload.lastResume = { at, receivedBytes: received, words };
+        return rules.takeWaiting(record, at);
+      });
+    }
+    // A given-up download joins the queue behind an unfinished one, and the queue holds one.
+    const queued = named !== current && Boolean(current || running);
+    if (queued && old.waitingDownload) throw waitsFor(old.download);
+    const context = await (options.inspect ?? collectCheck)(undefined, options);
+    requireLocal(context);
+    const plan = chooseDownload(context, old, [consentOf(old, named)]);
+    await requireSpace(old, queued ? withOtherDownloads(old, plan.items) : plan.items, options);
+    return saveDecision(old, directory, (record, at) => {
+      const prior = places(record).find(({ id }) => id === downloadId);
+      if (!queued) return resumeDownload(record, prior, plan, context, words, at);
+      markInstalled(record, prior.consentId, context, at);
+      const files = fileRows(record, plan.items);
+      const received = rules.receivedAmount(record, { ...prior, files }, onDisk);
+      rules.queueDownload(record, { consentId: prior.consentId, files, words, received }, at);
+      return null;
+    });
+  }, options);
+}
+
+// The director does not want the named download for now. Nothing is deleted, and the waiting one may begin.
+async function downloadGiveUp(input, options = {}) {
+  const { downloadId, words } = readDecision(input);
+  return decideAndLaunch(async (old, directory) => {
+    if (old?.givenUpDownloads?.some(({ id }) => id === downloadId)) return { id: null };
+    const isCurrent = old?.download?.id === downloadId;
+    if (isCurrent && await downloadLife(old.download, options.processIdentity ?? actualProcessIdentity) !== 'ended') {
+      throw new rules.SetupError('download.still_running', 'This download is running.', { downloadId }, 2);
+    }
+    if (isCurrent ? rules.isFinished(old, old.download) : old?.waitingDownload?.id !== downloadId) throw downloadChanged();
+    return saveDecision(old, directory, (record, at) => {
+      rules.giveUpDownload(record, downloadId, words, at);
+      return isCurrent ? record.download?.id : null;
+    });
+  }, options);
+}
+
+// Saves the director's request first, so that the download is not resumed without a question, however its process ends.
+async function requestStop(old, starting, directory) {
+  return rules.updateRecord((record) => {
+    const { download } = record;
+    if (download?.id !== old.id || download.endedAt !== old.endedAt || download.process?.pid !== old.process?.pid) return false;
+    const at = new Date().toISOString();
+    download.stopRequestedAt ??= at;
+    if (starting) {
+      download.endedAt = at;
+      for (const file of download.files) Object.assign(file, { state: 'interrupted', reason: 'stopped' });
+    }
+    return true;
+  }, directory);
+}
+
 async function downloadStop(options = {}) {
   const directory = options.directory ?? rules.progressDirectory();
   const identity = options.processIdentity ?? actualProcessIdentity;
-  const record = rules.readRecord(directory);
-  const download = record?.download;
-  const life = await downloadLife(download, identity);
-  if (life === 'ended') return downloadView(record, life, options);
-  if (life === 'starting') {
-    await rules.updateRecord((latest) => {
-      if (latest.download?.id === download.id && !latest.download.process && !latest.download.endedAt) {
-        latest.download.endedAt = new Date().toISOString();
-        for (const file of latest.download.files) Object.assign(file, { state: 'interrupted', reason: 'stopped' });
-      }
-    }, directory);
+  let download;
+  let life;
+  for (let saved = false; !saved;) {
+    const record = rules.readRecord(directory);
+    download = record?.download;
+    life = await downloadLife(download, identity);
+    const open = life !== 'ended' || (download && (record.waitingDownload || !rules.isFinished(record, download)));
+    if (!open) return downloadView(record, life, options);
+    saved = await requestStop(download, life === 'starting', directory);
   }
-  const current = rules.readRecord(directory)?.download;
-  if (current?.id !== download.id || await downloadLife(current, identity) !== 'live') return lookAtDownload(options);
+  if (life !== 'live') return lookAtDownload(options);
   try {
-    (options.signal ?? process.kill)(current.process.pid, 'SIGTERM');
+    (options.signal ?? process.kill)(download.process.pid, 'SIGTERM');
   } catch (error) {
     if (error.code !== 'ESRCH') throw error;
   }
@@ -895,7 +978,9 @@ async function main(args) {
     if (action === 'start') return downloadStart();
     if (action === 'status') return downloadStatus();
     if (action === 'stop') return downloadStop();
-    throw inputError('Expected download list, start, status, or stop.');
+    if (action === 'resume') return downloadResume(await jsonInput());
+    if (action === 'give-up') return downloadGiveUp(await jsonInput());
+    throw inputError('Expected download list, start, status, stop, resume, or give-up.');
   }
   if (args.length !== 1) throw inputError('Expected one setup command.');
   switch (command) {
@@ -929,4 +1014,5 @@ if (require.main === module) {
 }
 
 module.exports = { main, status, check, checkLimits, skipCheck, answer, collectCheck, saveConsent, compare,
-  downloadList, downloadStart, downloadStatus, downloadStop, modelDownload };
+  downloadList, downloadStart, downloadStatus, downloadStop, downloadResume, downloadGiveUp,
+  modelDownload };

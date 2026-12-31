@@ -48,10 +48,12 @@ Start the accepted download and report progress at least every minute while it i
 | `download list --model M` | Prepare the download offer of one starter model. |
 | `download start` | Start an agreed download, queue it behind the current one, or resume a download that broke off. |
 | `download status` | Read download progress. |
-| `download stop` | Pause the download and keep received bytes. |
+| `download stop` | Stop at the director’s request and keep received bytes. The download goes on only when the director agrees. |
+| `download resume` | Go on with the named download after the director agreed. |
+| `download give-up` | Set the named download aside after the director decided so. Received bytes stay. |
 | `compare [--model M]` | Compare existing model files. |
 
-Here `M` is `image` or `video`. Send one object on stdin to `answer` with `answer` and `words`. Include a boolean `value` for `engine_installed`, and the full `path` for `engine_folder`. Send `words` to `skip-check`. Send `offerId` and `words` to `consent`. Type the director’s own words exactly as spoken or written.
+Here `M` is `image` or `video`. Send one object on stdin to `answer` with `answer` and `words`. Include a boolean `value` for `engine_installed`, and the full `path` for `engine_folder`. Send `words` to `skip-check`. Send `offerId` and `words` to `consent`, and `downloadId` and `words` to `download resume` and `download give-up`. Type the director’s own words exactly as spoken or written.
 
 ## Error codes
 
@@ -73,10 +75,13 @@ Here `M` is `image` or `video`. Send one object on stdin to `answer` with `answe
 | `consent.offer_changed` | Show the current offer and ask again. |
 | `consent.required` | Show the exact new offer and ask for agreement. |
 | `download.ask_director` | The director decides whether this download goes on. Give the reason from `details.reason` in plain words and ask. Nothing was changed. |
+| `download.changed` | The named download is no longer open. Look again with `download status`. |
+| `download.waits_for_current` | The named download waits for the one in `details.downloadId`. Resume or give up that one first. |
+| `download.still_running` | The named download runs. To set it aside, use `download stop` first. |
 | `download.not_enough_space` | State how much space is missing. This also covers a second download that does not fit together with the first. It was not queued. |
 | `download.file_blocked` | Explain the source restriction and how to proceed with the other model. |
 | `download.destination_unknown` | The model folder could not be identified. |
-| `download.start_failed` | The background download did not start. Check the reported log. |
+| `download.start_failed` | The background download did not start. Check the reported log. After `download give-up` the answer is saved, and only the waiting download did not start. Look again with `download status`. |
 | `file.mismatch` | The named file differs from the approved version. It remains in place. |
 | `model.not_ready` | Explain the listed files, which are in place but not seen by ComfyUI. |
 | `project.is_setup_test` | This project is reserved for setup and has no film journal. |
