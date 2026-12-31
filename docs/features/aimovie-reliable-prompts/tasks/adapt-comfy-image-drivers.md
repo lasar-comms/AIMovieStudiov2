@@ -9,8 +9,8 @@ files_hint: ["backend/core/drivers/comfy_image.py", "backend/core/drivers/comfy_
 owner: "<TBD lead>"
 estimate: "6h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 dod: "ComfyUI image fixture tests capture prepared positive, negative and camera/workflow text at actual submit and reject a missing required slot."
 file: "docs/features/aimovie-reliable-prompts/tasks/adapt-comfy-image-drivers.md"
 ---

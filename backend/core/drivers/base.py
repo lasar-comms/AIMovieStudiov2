@@ -188,6 +188,16 @@ class PreparedPrompt(BaseModel):
     negative_prompt: Optional[str] = Field(default=None, max_length=2000)
 
 
+class PreparedWorkflowPrompt(PreparedPrompt):
+    """Instruction fields together with the ComfyUI workflow they were read from."""
+
+    fixed_text: Dict[str, str] = Field(
+        default_factory=dict, description='Wording the workflow itself adds, keyed by "node.input"',
+    )
+    workflow_name: str
+    workflow_json: str = Field(repr=False)
+
+
 class AudioGenerationRequest(BaseModel):
     """Request for audio generation (TTS, music, foley)."""
     text: str = Field(..., min_length=1, max_length=10000)

@@ -23,9 +23,12 @@ from PIL import Image as PILImage
 
 from .base import (
     ImageDriver, ImageGenerationRequest, ImageGenerationResponse,
-    GenerationStatus, DriverCategory, DriverInfo, prune_job_store, SharedSessionContext,
+    GenerationStatus, DriverCategory, DriverInfo, PreparedWorkflowPrompt, prune_job_store, SharedSessionContext,
 )
 from .lora_utils import inject_loras
+from core.workflows import (
+    WorkflowTextError, read_instructions, set_instructions, snapshot, write_instructions,
+)
 
 
 class ComfyImageDriver(ImageDriver):
@@ -170,8 +173,8 @@ class ComfyImageDriver(ImageDriver):
                 elif "PROMPT_PLACEHOLDER" in text or "{prompt}" in text or "__PROMPT__" in text:
                     inputs["text"] = prompt
 
-            # Prompt injection — handle TextEncodeQwenImageEdit and TextEncodeQwenImageEditPlus
-            elif ct in ("TextEncodeQwenImageEdit", "TextEncodeQwenImageEditPlus"):
+            # Prompt injection — nodes that take the instructions in a "prompt" input
+            elif ct in ("TextEncodeQwenImageEdit", "TextEncodeQwenImageEditPlus", "Krea2ImageNode"):
                 p = inputs.get("prompt", "")
                 if "{prompt}" in p or "__PROMPT__" in p:
                     inputs["prompt"] = prompt
@@ -363,12 +366,42 @@ class ComfyImageDriver(ImageDriver):
                 features.extend(["multi_angle", "storyboard"])
         return features
 
+    def _workflow_name(self, request: ImageGenerationRequest) -> str:
+        """Pick the workflow template a request runs on."""
+        if self._model_id == "qwen_image_edit":
+            if request.extra_params.get("shot_type") == "establishing":
+                return "qwen_image_edit_establishing"
+            return "qwen_image_edit"
+        return self._workflow_i2i if request.reference_image_paths else self._workflow_t2i
+
+    async def prepare_prompt(self, request: ImageGenerationRequest) -> PreparedWorkflowPrompt:
+        """Read all text the model would receive, without contacting ComfyUI."""
+        name = self._workflow_name(request)
+        workflow = self._load_workflow(name)
+        if not workflow:
+            raise WorkflowTextError(f"Workflow template '{name}' not found")
+        prompt, negative, fixed = read_instructions(workflow, request.prompt, request.negative_prompt)
+        return PreparedWorkflowPrompt(
+            prompt=prompt, negative_prompt=negative, fixed_text=fixed,
+            workflow_name=name, workflow_json=snapshot(workflow),
+        )
+
+    async def generate_prepared(
+        self, request: ImageGenerationRequest, prompt: PreparedWorkflowPrompt
+    ) -> ImageGenerationResponse:
+        """Submit the workflow that was prepared, with exactly the prepared text."""
+        return await self._generate(request, prompt)
+
     async def generate(self, request: ImageGenerationRequest) -> ImageGenerationResponse:
+        return await self._generate(request)
+
+    async def _generate(
+        self, request: ImageGenerationRequest, prepared: Optional[PreparedWorkflowPrompt] = None
+    ) -> ImageGenerationResponse:
         prune_job_store(self._jobs)
         job_id = str(uuid.uuid4())
-        is_img2img = bool(request.reference_image_paths)
 
-        print(f"[ComfyImageDriver] generate: model={self._model_id}, prompt={request.prompt[:80]}..., refs={request.reference_image_paths}")
+        print(f"[ComfyImageDriver] generate: model={self._model_id}, refs={len(request.reference_image_paths)}")
 
         # qwen_image_edit requires a reference image; never silently switch models
         if self._model_id == "qwen_image_edit" and not request.reference_image_paths:
@@ -377,15 +410,15 @@ class ComfyImageDriver(ImageDriver):
                 error_message="Qwen Image Edit requires a reference image. Add a recipe asset or linked image, "
                               "or explicitly select a text-to-image model such as Z-Image.",
             )
-        if self._model_id == "qwen_image_edit":
-            shot_type = request.extra_params.get("shot_type")
-            if shot_type == "establishing":
-                workflow_name = "qwen_image_edit_establishing"
-            else:
-                workflow_name = "qwen_image_edit"
+        texts = None
+        if prepared:
+            workflow_name, workflow = prepared.workflow_name, json.loads(prepared.workflow_json)
+            texts = write_instructions(
+                workflow, prepared.prompt, prepared.negative_prompt, prepared.fixed_text,
+            )
         else:
-            workflow_name = self._workflow_i2i if is_img2img else self._workflow_t2i
-        workflow = self._load_workflow(workflow_name)
+            workflow_name = self._workflow_name(request)
+            workflow = self._load_workflow(workflow_name)
 
         if not workflow:
             return ImageGenerationResponse(
@@ -458,6 +491,9 @@ class ComfyImageDriver(ImageDriver):
                     old = nd["inputs"]["unet_name"]
                     nd["inputs"]["unet_name"] = checkpoint_override
                     print(f"[ComfyImageDriver]   unet override: {old} → {checkpoint_override}")
+
+        if texts is not None:
+            set_instructions(wf, texts)
 
         # Debug: log injected LoadImage values and denoise
         for nid, nd in wf.items():
