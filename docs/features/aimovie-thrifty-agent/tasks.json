@@ -176,7 +176,7 @@
         "tests/skills/setup-next-move.test.cjs"
       ],
       "file": "docs/features/aimovie-thrifty-agent/tasks/09-download-facts.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T10",

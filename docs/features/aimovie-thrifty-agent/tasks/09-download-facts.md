@@ -9,8 +9,8 @@ files_hint: [".agents/skills/aimovie-start/scripts/setup-rules.cjs", "tests/skil
 owner: "neskor"
 estimate: "M"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T9 — Store the queue and the facts for resuming, and work out the next move

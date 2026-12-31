@@ -1,4 +1,5 @@
 const { createHash } = require('node:crypto');
+const { join, resolve } = require('node:path');
 
 const timestamp = '2026-12-28T00:00:00.000Z';
 
@@ -51,6 +52,48 @@ function previousRecords() {
 const passedRecord = () => setupRecord({ studioCheck: { passedAt: timestamp } });
 const skippedRecord = () => setupRecord({ studioCheck: { skip: { at: timestamp, words: 'Skip the check' } } });
 
+const downloadId = (number) => 'download-00000000-0000-4000-8000-' + String(number).padStart(12, '0');
+const weights = { image: 'fake_image.safetensors', video: 'fake_video.safetensors' };
+
+// The agreement to download the file of a model. A number stands for one agreement and its download.
+function agreed(number, model = 'image', { used = false, folder = resolve('/models'), size = 2048,
+  source = 'https://example.test/fake_' + model } = {}) {
+  return { id: consentId(number), kind: 'download', at: timestamp, words: 'Download it',
+    items: [{ name: weights[model], size, source, destination: join(folder, weights[model]),
+      ...(used ? { usedAt: timestamp } : {}) }] };
+}
+
+// The row of a file that is not there yet.
+function partial(consent, number, changes = {}) {
+  const [{ name, size, source, destination }] = consent.items;
+  return { name, size, source, state: 'waiting', receivedBytes: 0,
+    partialPath: destination + '.aimovie-00000000-0000-4000-8000-' + String(number).padStart(12, '0') + '.part', ...changes };
+}
+
+// Downloads in the places of a record: {number, model, used, folder, size, source, file, ...own fields}.
+// "file" changes the row of the file, and a download with "used" has none.
+function downloadsRecord({ current, waiting, givenUp = [], unreported = [], ...overrides }) {
+  const consents = [];
+  const build = ({ number, model, used, folder, size, source, file, ...own }) => {
+    const consent = agreed(number, model, { used, folder, size, source });
+    consents.push(consent);
+    return { id: downloadId(number), consentId: consent.id, files: used ? [] : [partial(consent, number, file)], ...own };
+  };
+  // A field that a test sets to undefined is left out, as in a saved record.
+  return JSON.parse(JSON.stringify(setupRecord({
+    ...(current ? { download: build({ startedAt: timestamp, endedAt: timestamp, ...current }) } : {}),
+    ...(waiting ? { waitingDownload: build({ queuedAt: timestamp, ...waiting }) } : {}),
+    ...(givenUp.length ? { givenUpDownloads: givenUp.map((one) => build({ at: timestamp, words: 'Not now', ...one })) } : {}),
+    ...(unreported.length ? { unreportedDownloads: unreported.map((number) =>
+      ({ id: downloadId(number), consentId: consentId(number), finishedAt: timestamp })) } : {}),
+    consents, ...overrides,
+  })));
+}
+
+const broken = (receivedBytes, reason = 'connection_lost') => ({ state: 'interrupted', reason, receivedBytes });
+const damaged = (damages, receivedBytes = 2048) => ({ state: 'damaged', reason: 'checksum_mismatch', receivedBytes, damages });
+const resumed = (receivedBytes, automaticResumes = 1) => ({ automaticResumes, lastResume: { at: timestamp, receivedBytes } });
+
 function sourceList({ data = Buffer.alloc(2048, 42), url = 'https://example.test', overrides = {} } = {}) {
   const origin = new URL(url);
   return {
@@ -75,4 +118,5 @@ function sourceList({ data = Buffer.alloc(2048, 42), url = 'https://example.test
   };
 }
 
-module.exports = { oldTest, passedRecord, previousRecords, setupRecord, skippedRecord, sourceList, timestamp };
+module.exports = { agreed, broken, consentId, damaged, downloadId, downloadsRecord, oldTest, partial, passedRecord,
+  previousRecords, resumed, setupRecord, skippedRecord, sourceList, timestamp };

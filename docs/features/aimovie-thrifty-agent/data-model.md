@@ -172,6 +172,7 @@ The file name is the SHA-256 of the agent program's `session_id`, in lower case,
 | `consentId` | string | required, a `download` consent | |
 | `queuedAt` | string | required | |
 | `files` | array of partial file | at least 1, all `waiting` or carried over | Complete list, so that the process can begin without the agent or the engine |
+| `automaticResumes`, `lastResume` | — | optional, as in `download` | Kept when a given-up download is queued again, so that the director's words are not lost |
 
 The process checks the list against the consent and the approved sources when it takes the download, as it does for the first one.
 

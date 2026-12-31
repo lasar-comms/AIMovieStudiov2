@@ -16,7 +16,7 @@
 | [T6](./06-check-viewing.md) | Check viewing, searching, and external tools before they run | ports | neskor | M | T1, T5 | done | COMMIT |
 | [T7](./07-check-commands.md) | Check shell commands and note statements in them | ports | neskor | M | T2, T6 | done | COMMIT |
 | [T8](./08-turn-on-check.md) | Turn the media check on and prove its limits | wiring | neskor | M | T7 | done | COMMIT |
-| [T9](./09-download-facts.md) | Store the queue and the facts for resuming, and work out the next move | domain | neskor | M | — | todo | — |
+| [T9](./09-download-facts.md) | Store the queue and the facts for resuming, and work out the next move | domain | neskor | M | — | done | COMMIT |
 | [T10](./10-next-in-queue.md) | Let the background process take the waiting download | infra | neskor | M | T9 | todo | — |
 | [T11](./11-download-status.md) | Show news, the next move, and the queue of downloads | app | neskor | M | T9 | todo | — |
 | [T12](./12-download-start.md) | Start, queue, or resume a download under the consent already given | app | neskor | M | T10, T11 | todo | — |
