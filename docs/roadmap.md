@@ -20,7 +20,7 @@ A director makes a film or a whole series in the studio with an agent that leads
 | # | Step | Source | Size | Status |
 |---|---|---|:---:|---|
 | 1 | [Thrifty agent](./features/aimovie-thrifty-agent/): models download in the background while work goes on, and the agent stays within the project's media | [idea-brief.md](./idea-brief.md) "7. Recommendation", F1 and F2 | S | spec'd |
-| 2 | Reliable prompts: every frame and clip gets the approved look automatically, and local models receive prompts only in English | [idea-brief.md](./idea-brief.md) "7. Recommendation", F4 | S | idea |
+| 2 | [Reliable prompts](./features/aimovie-reliable-prompts/): every frame and clip gets the approved look automatically, and local models receive prompts only in English | [idea-brief.md](./idea-brief.md) "7. Recommendation", F4 | S | spec'd |
 | 3 | Quality check of images and takes: the director sees results already checked for physics, contact, and scale | [idea-brief.md](./idea-brief.md) "7. Recommendation", F3 | S | idea |
 | 4 | Adaptive film brief: a draft at once, few questions, and a separate list of assumptions | [idea-brief.md](./idea-brief.md) "7. Recommendation" | S | idea |
 | 5 | Series in the studio: a series groups its episodes and gives them one shared library | [idea-brief.md](./idea-brief.md) "7. Recommendation" | M | idea |
@@ -49,7 +49,6 @@ None. Every step can be stated precisely; what is still undecided is in [Open de
 | D3 | Do music, the intro, and the film's models belong to the shared materials? | grilling | human | 5 |
 | D4 | Can an existing film become an episode, and what does it then take from the series? | grilling | human | 5 |
 | D5 | What happens to the episodes and shared materials when a series is deleted? | grilling | human | 5 |
-| D6 | Are stage documents in the director's language, and spoken lines in the film's language, although everything else is English? | grilling | human | 2, 6 |
 | D8 | Is the consistency check a separate skill or a stage with a subagent, and when does it run? | grilling | human | 11 |
 | D7 | Record the Windows live run T22, which the owner reports as passed but the repository marks as blocked | task | human | — |
 
@@ -60,6 +59,7 @@ They live in [idea-brief.md](./idea-brief.md), section "7. Recommendation", unle
 - Each episode is its own studio project with the same ten steps; the series sits above.
 - Finished episodes never change; unfinished ones ask before taking a newer version.
 - Series are built into the studio itself, not only into the skills.
+- Stage documents are in English. Spoken lines use the film's language (D6).
 - Documents are for reading only; a clean conversation is offered at large boundaries.
 - The film brief adapts its questions; the order of steps and the director's approvals never change.
 - Subagents review at four points and return at most five findings.
