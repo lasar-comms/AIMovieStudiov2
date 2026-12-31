@@ -7,7 +7,7 @@
 const API_BASE = "/api";
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly code?: string) {
     super(message);
     this.name = "ApiError";
   }
@@ -15,20 +15,29 @@ export class ApiError extends Error {
 
 const UNREACHABLE = "The studio server isn’t responding. Check that it’s running, then try again.";
 
-async function errorMessage(resp: Response): Promise<string> {
+async function responseError(resp: Response): Promise<ApiError> {
+  const error = (message: string, code?: string) => new ApiError(message, resp.status, code);
   const body = await resp.text().catch(() => "");
   try {
-    const detail = JSON.parse(body)?.detail;
-    if (typeof detail === "string" && detail) return detail;
+    const { code, message, detail } = JSON.parse(body) ?? {};
+    if (typeof message === "string" && message) return error(message, code);
+    if (typeof detail === "string" && detail) return error(detail);
     // FastAPI validation errors come as a list of { loc, msg }.
     if (Array.isArray(detail) && detail.length > 0) {
-      return detail.map((d) => `${d?.loc?.[d.loc.length - 1] ?? "input"}: ${d?.msg ?? "invalid"}`).join("; ");
+      return error(detail.map((d) => `${d?.loc?.[d.loc.length - 1] ?? "input"}: ${d?.msg ?? "invalid"}`).join("; "));
     }
   } catch {
     // Not JSON: the proxy answers in plain text when the backend is down.
-    if (resp.status >= 500) return UNREACHABLE;
+    if (resp.status >= 500) return error(UNREACHABLE);
   }
-  return `The server returned an error (HTTP ${resp.status}).`;
+  return error(`The server returned an error (HTTP ${resp.status}).`);
+}
+
+/** The reason a generation did not start. A refusal also names the control that tries again. */
+export function generationError(err: unknown, action: string): string {
+  if (!(err instanceof Error) || !err.message) return "Generation did not start. Try again.";
+  if (!(err instanceof ApiError) || !err.code?.startsWith("generation.")) return err.message;
+  return `${err.message.replace(/[.\s]+$/, "")}. To try again, use “${action}”.`;
 }
 
 /** fetch() that turns every failure into an ApiError with a readable message. */
@@ -43,7 +52,7 @@ async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
     if (err instanceof DOMException && err.name === "AbortError") throw err;
     throw new ApiError(UNREACHABLE, 0);
   }
-  if (!resp.ok) throw new ApiError(await errorMessage(resp), resp.status);
+  if (!resp.ok) throw await responseError(resp);
   return resp;
 }
 
@@ -612,6 +621,7 @@ export async function updateShot(projectId: string, shotId: string, updates: any
 }
 
 export async function generateShotFrame(
+  projectId: string,
   shotId: string,
   prompt: string,
   modelId: string,
@@ -634,6 +644,7 @@ export async function generateShotFrame(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
+      project_id: projectId,
       shot_id: shotId,
       prompt,
       model_id: modelId,
@@ -680,6 +691,7 @@ export const CAMERA_ANGLE_PRESETS = [
 ] as const;
 
 export async function generateCameraAngles(
+  projectId: string,
   sourceImagePath: string,
   angles?: string[],
   width?: number,
@@ -693,6 +705,7 @@ export async function generateCameraAngles(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
+      project_id: projectId,
       source_image_path: sourceImagePath,
       angles: angles || ["three_quarter_left", "three_quarter_right", "side_left", "overhead"],
       width: width || 1024,

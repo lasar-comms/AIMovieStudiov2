@@ -27,9 +27,12 @@ import aiohttp
 from .base import (
     VideoDriver, VideoGenerationRequest, VideoGenerationResponse,
     GenerationStatus, DriverCategory, DriverInfo, AspectRatio,
-    VideoGenerationMode, prune_job_store, SharedSessionContext,
+    PreparedWorkflowPrompt, VideoGenerationMode, prune_job_store, SharedSessionContext,
 )
 from .lora_utils import inject_loras
+from core.workflows import (
+    WorkflowTextError, read_instructions, set_instructions, snapshot, write_instructions,
+)
 
 
 # Camera movement preset → motion prompt augmentation
@@ -226,31 +229,24 @@ class ComfyVideoDriver(VideoDriver):
             return str(local.resolve()) if return_full_path else local.name
         return path
 
-    async def _build_workflow(self, request: VideoGenerationRequest, upload_map: dict = None) -> dict:
-        """Build a ComfyUI workflow from the template, injecting all request params."""
-        upload_map = upload_map or {}
+    def _workflow_name(self, request: VideoGenerationRequest) -> str:
+        """Pick the workflow template a request runs on."""
         # MiniMax H3 uses different workflows + model weights for R2V vs T2V/I2V
-        wf_name = self._model_id
         if self._model_id == "minimax_h3" and request.mode == VideoGenerationMode.R2V:
-            wf_name = "minimax_h3_r2v"
-        # LTX Video 2.3 uses a separate FLF2V workflow when last_frame is provided
-        if self._model_id == "ltx_video_2_3" and request.last_frame_path:
-            wf_name = "ltx_video_2_3_flf2v"
-        # LTX Video 2.3 IA2V mode: image + audio to video
-        if self._model_id == "ltx_video_2_3" and request.mode == VideoGenerationMode.IA2V:
-            wf_name = "ltx_video_2_3_ia2v"
+            return "minimax_h3_r2v"
+        if self._model_id == "ltx_video_2_3":
+            # LTX Video 2.3 IA2V mode: image + audio to video
+            if request.mode == VideoGenerationMode.IA2V:
+                return "ltx_video_2_3_ia2v"
+            # LTX Video 2.3 uses a separate FLF2V workflow when last_frame is provided
+            if request.last_frame_path:
+                return "ltx_video_2_3_flf2v"
+        return self._model_id
 
-        workflow = self._load_workflow(wf_name)
-        if not workflow:
-            return {}
-
-        wf = json.loads(json.dumps(workflow))
+    def _effective_prompt(self, request: VideoGenerationRequest) -> str:
+        """Add the camera movement to the shot instructions."""
+        prompt = request.prompt
         caps = MODEL_CAPABILITIES.get(self._model_id, {})
-
-        print(f"[comfy_video] raw prompt from frontend: {request.prompt}")
-
-        # Augment prompt with camera movement description
-        effective_prompt = request.prompt
         if request.camera_movement and caps.get("supports_camera_control", False):
             preset = request.camera_movement.get("preset", "static")
             cam_desc = COMFY_CAMERA_PROMPTS.get(preset, "")
@@ -261,10 +257,57 @@ class ComfyVideoDriver(VideoDriver):
                 cam_desc += f" with {amplitude} amplitude"
             if speed and speed != "normal":
                 cam_desc += f" at {speed} speed"
-            if cam_desc and cam_desc not in effective_prompt:
-                effective_prompt = f"{effective_prompt}, {cam_desc}"
+            if cam_desc and cam_desc not in prompt:
+                prompt = f"{prompt}, {cam_desc}"
+        return prompt
 
-        print(f"[comfy_video] effective prompt (after camera aug): {effective_prompt}")
+    @staticmethod
+    def _set_enhancement(workflow: dict, request: VideoGenerationRequest) -> bool:
+        """Apply the prompt enhancement setting and tell whether the workflow will use it."""
+        enabled = False
+        for node in workflow.values():
+            if (
+                isinstance(node, dict) and node.get("class_type") == "PrimitiveBoolean"
+                and "Prompt Enhance" in node.get("_meta", {}).get("title", "")
+            ):
+                enabled = bool(request.extra_params.get("enhance_prompt", False))
+                node["inputs"]["value"] = enabled
+        return enabled
+
+    async def prepare_prompt(self, request: VideoGenerationRequest) -> PreparedWorkflowPrompt:
+        """Read all text the model would receive, without contacting ComfyUI."""
+        name = self._workflow_name(request)
+        workflow = json.loads(json.dumps(self._load_workflow(name)))
+        if not workflow:
+            raise WorkflowTextError(f"Workflow template '{name}' not found")
+        if self._set_enhancement(workflow, request):
+            raise WorkflowTextError(
+                "Prompt enhancement rewrites the instructions inside ComfyUI, where they cannot be checked. "
+                "Turn it off and generate again."
+            )
+        prompt, negative, fixed = read_instructions(
+            workflow, self._effective_prompt(request), request.negative_prompt,
+        )
+        return PreparedWorkflowPrompt(
+            prompt=prompt, negative_prompt=negative, fixed_text=fixed,
+            workflow_name=name, workflow_json=snapshot(workflow),
+        )
+
+    async def _build_workflow(
+        self, request: VideoGenerationRequest, upload_map: dict = None,
+        prepared: Optional[PreparedWorkflowPrompt] = None,
+    ) -> dict:
+        """Build a ComfyUI workflow from the template, injecting all request params."""
+        upload_map = upload_map or {}
+        workflow = (
+            json.loads(prepared.workflow_json) if prepared else self._load_workflow(self._workflow_name(request))
+        )
+        if not workflow:
+            return {}
+
+        wf = json.loads(json.dumps(workflow))
+        self._set_enhancement(wf, request)
+        effective_prompt = self._effective_prompt(request)
 
         # Track LoadImage node slots we fill
         ref_image_idx = 0
@@ -298,12 +341,6 @@ class ComfyVideoDriver(VideoDriver):
                 val = inputs.get("value", "")
                 if "PROMPT_PLACEHOLDER" in str(val) or "__PROMPT__" in str(val):
                     inputs["value"] = effective_prompt
-
-            # --- LTX 2.3 IA2V: prompt enhance toggle (PrimitiveBoolean) ---
-            if ct == "PrimitiveBoolean":
-                meta_title = node.get("_meta", {}).get("title", "")
-                if "Prompt Enhance" in meta_title:
-                    inputs["value"] = bool(request.extra_params.get("enhance_prompt", False))
 
             # --- MiniMax H3: prompt is in the MiniMaxH3ImageToVideo node directly ---
             if ct == "MiniMaxH3ImageToVideo":
@@ -688,9 +725,23 @@ class ComfyVideoDriver(VideoDriver):
             raise ValueError(f"Reference file(s) not found locally: {', '.join(missing)}")
         return paths_to_upload
 
+    async def generate_prepared(
+        self, request: VideoGenerationRequest, prompt: PreparedWorkflowPrompt
+    ) -> VideoGenerationResponse:
+        """Submit the workflow that was prepared, with exactly the prepared text."""
+        return await self._generate(request, prompt)
+
     async def generate(self, request: VideoGenerationRequest) -> VideoGenerationResponse:
+        return await self._generate(request)
+
+    async def _generate(
+        self, request: VideoGenerationRequest, prepared: Optional[PreparedWorkflowPrompt] = None
+    ) -> VideoGenerationResponse:
         prune_job_store(self._jobs)
         job_id = str(uuid.uuid4())
+        texts = prepared and write_instructions(
+            json.loads(prepared.workflow_json), prepared.prompt, prepared.negative_prompt, prepared.fixed_text,
+        )
 
         # Upload images to ComfyUI before building the workflow
         upload_map = {}  # original_path -> comfy_filename
@@ -710,7 +761,7 @@ class ComfyVideoDriver(VideoDriver):
             )
 
         # Build workflow with uploaded filenames
-        workflow = await self._build_workflow(request, upload_map)
+        workflow = await self._build_workflow(request, upload_map, prepared)
 
         if not workflow:
             return VideoGenerationResponse(
@@ -739,6 +790,9 @@ class ComfyVideoDriver(VideoDriver):
                     old = nd["inputs"]["unet_name"]
                     nd["inputs"]["unet_name"] = checkpoint_override
                     print(f"[ComfyVideoDriver]   unet override: {old} → {checkpoint_override}")
+
+        if prepared:
+            set_instructions(workflow, texts)
 
         self._jobs[job_id] = {
             "workflow": workflow,

@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useStudioStore } from "@/lib/store";
 import {
   type ShotResponse,
-  retakeVideo, checkShotVideoStatus,
+  generationError, retakeVideo, checkShotVideoStatus,
 } from "@/lib/api";
 import { LoRASelector, type LoRASelection } from "../shared/LoRASelector";
 import {
@@ -26,12 +26,21 @@ export function RetakePanel({ shot, projectId, onRefresh }: RetakePanelProps) {
   const [retakePrompt, setRetakePrompt] = useState("");
   const [loras, setLoras] = useState<LoRASelection[]>([]);
   const poll = useGenerationPolling();
+  const submissionRef = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  const busy = submitting || poll.isRunning;
+  // The panel stays open while the director looks at other shots, so feedback names its owner.
+  const [errorShotId, setErrorShotId] = useState(shot.id);
 
   const selectedTake = (shot.video_takes || []).find((t) => t.selected);
   const retakeModel = selectedTake?.model_id || selectedVideoDriver;
 
   const handleRetake = async () => {
-    if (!retakePrompt.trim() || !shot.video_clip_path) return;
+    if (submissionRef.current || busy || !retakePrompt.trim() || !shot.video_clip_path) return;
+    submissionRef.current = true;
+    setSubmitting(true);
+    setErrorShotId(shot.id);
+    poll.setError(null);
     try {
       const extraParams: Record<string, any> = {};
       if (loras.length > 0) extraParams.loras = loras;
@@ -49,7 +58,10 @@ export function RetakePanel({ shot, projectId, onRefresh }: RetakePanelProps) {
         { intervalMs: 3000, jobId }
       );
     } catch (err) {
-      poll.setError(err instanceof Error ? err.message : "Retake failed");
+      poll.setError(generationError(err, "Generate Retake"));
+    } finally {
+      submissionRef.current = false;
+      setSubmitting(false);
     }
   };
 
@@ -89,12 +101,12 @@ export function RetakePanel({ shot, projectId, onRefresh }: RetakePanelProps) {
               <LoRASelector selected={loras} onChange={setLoras} compact />
             </div>
           )}
-          <button onClick={handleRetake} disabled={poll.isRunning || !retakePrompt.trim()}
+          <button onClick={handleRetake} disabled={busy || !retakePrompt.trim()}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-studio-accent hover:bg-studio-accentHover disabled:opacity-40 disabled:cursor-not-allowed text-white text-[11px] font-medium rounded-lg transition-all">
-            {poll.isRunning ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
-            {poll.isRunning ? (poll.status || "Processing…") : "Generate Retake"}
+            {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
+            {busy ? (poll.status || "Processing…") : "Generate Retake"}
           </button>
-          {poll.error && <p className="text-[11px] text-studio-danger bg-studio-danger/10 p-1.5 rounded">{poll.error}</p>}
+          {poll.error && errorShotId === shot.id && <p role="alert" className="text-[11px] text-studio-danger bg-studio-danger/10 p-1.5 rounded">{poll.error}</p>}
         </div>
       )}
       {!show && <p className="text-[11px] text-studio-muted">Regenerate a portion of the video and splice it back.</p>}

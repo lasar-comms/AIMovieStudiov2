@@ -9,12 +9,18 @@ import os
 import re
 from datetime import datetime
 from pathlib import Path
-from typing import List
+from typing import Annotated, List, Literal, Optional
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
 from core import agent_files
+from core.logic.approved_look import (
+    MAX_REVISION, ApprovedLookError, ProjectIdentity, project_lifecycle, snapshot, sync_approval,
+)
+from core.studio_error import StudioError
 
 router = APIRouter()
 
@@ -180,10 +186,16 @@ async def delete_project(
     delete_agent_files: bool = Query(False, include_in_schema=False),
 ):
     """Delete a project and all its data."""
-    project_dir = _project_dir(project_id)
-    if not project_dir.exists():
-        raise HTTPException(status_code=404, detail="Project not found")
+    try:
+        with project_lifecycle(VAULT_DIR, project_id) as project_dir:
+            return _delete_project(project_dir, project_id, delete_agent_files)
+    except ApprovedLookError as error:
+        if error.code == "project_not_found":
+            raise HTTPException(status_code=404, detail="Project not found") from None
+        raise
 
+
+def _delete_project(project_dir: Path, project_id: str, delete_agent_files: bool):
     import shutil
     moved = {}
     if delete_agent_files:
@@ -232,3 +244,95 @@ async def get_project(project_id: str):
         asset_count=_count_assets(project_dir),
         shot_count=_count_shots(project_dir),
     )
+
+
+_LOOK_REFUSALS = {
+    "project_not_found": (404, "project.not_found", "The target film could not be found."),
+    "invalid_approval": (
+        422, "look.approval_invalid", "Check the approval revision, visual text and film identity.",
+    ),
+    "identity_conflict": (
+        409, "look.approval_conflict", "The approval remains pending. Reconcile the film and approval revision.",
+    ),
+    "approval_conflict": (
+        409, "look.approval_conflict", "The approval remains pending. Reconcile the film and approval revision.",
+    ),
+    "look_unavailable": (
+        503, "look.sync_unavailable",
+        "The approval remains pending. Synchronise it again when the studio can save it.",
+    ),
+}
+
+
+class ApprovedLookRoute(APIRoute):
+    """Refuse without repeating the input. The standard validation error would return the look text."""
+
+    def get_route_handler(self):
+        handle = super().get_route_handler()
+
+        async def handle_safely(request):
+            try:
+                return await handle(request)
+            except RequestValidationError:
+                code = "invalid_approval"
+            except ApprovedLookError as error:
+                code = error.code
+            raise StudioError(*_LOOK_REFUSALS[code])
+
+        return handle_safely
+
+
+look_router = APIRouter(prefix="/{project_id}/approved-look", route_class=ApprovedLookRoute)
+NonEmpty = Annotated[str, Field(min_length=1)]
+
+
+class LookBinding(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    confirmed: Literal[True]
+
+
+class LookBindingResponse(BaseModel):
+    legacy_instance_id: str
+
+
+class LookApprovalSync(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    approval_revision: Annotated[StrictInt, Field(ge=0, le=MAX_REVISION)]
+    look_text: NonEmpty
+    project_created_at: Optional[NonEmpty] = None
+    legacy_instance_id: Optional[NonEmpty] = None
+
+    @model_validator(mode="after")
+    def _one_identity(self):
+        if (self.project_created_at is None) == (self.legacy_instance_id is None):
+            raise ValueError("Provide exactly one film identity.")
+        return self
+
+
+class LookApprovalAcknowledgement(BaseModel):
+    approval_revision: int
+
+
+# Plain functions, so that waiting for the film's lock does not stop other requests.
+@look_router.post("/bind", response_model=LookBindingResponse)
+def bind_approved_look(project_id: str, body: LookBinding):
+    """Return the stable identity of a film without a creation date, after the director confirmed it."""
+    identity = snapshot(VAULT_DIR, project_id).identity
+    if identity.legacy_instance_id is None:
+        raise ApprovedLookError("identity_conflict")
+    return LookBindingResponse(legacy_instance_id=identity.legacy_instance_id)
+
+
+@look_router.put("", response_model=LookApprovalAcknowledgement)
+def sync_approved_look(project_id: str, body: LookApprovalSync):
+    """Make an approved film look effective for generation."""
+    look = sync_approval(
+        VAULT_DIR, ProjectIdentity(project_id, body.project_created_at, body.legacy_instance_id),
+        body.approval_revision, body.look_text,
+    )
+    return LookApprovalAcknowledgement(approval_revision=look.approval_revision)
+
+
+router.include_router(look_router)

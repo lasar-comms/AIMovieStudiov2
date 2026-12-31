@@ -25,12 +25,14 @@ async function startFileSource(files) {
       '-keyout', 'key.pem', '-out', 'cert.pem',
     ], { cwd: root });
     const [key, ca] = await Promise.all(['key.pem', 'cert.pem'].map((name) => fs.readFile(join(root, name))));
-    server = https.createServer({ key, cert: ca }, (request, response) => {
+    server = https.createServer({ key, cert: ca }, async (request, response) => {
       const path = new URL(request.url, 'https://127.0.0.1').pathname;
       const range = request.headers.range ?? null;
       requests.push({ path, range });
       const entry = files[path];
       if (!entry) return response.writeHead(404).end();
+      // Something that happens elsewhere while this file is on its way.
+      await entry.meanwhile?.();
       if (entry.redirect) return response.writeHead(302, { location: entry.redirect }).end();
       if (entry.status) return response.writeHead(entry.status).end();
       const full = Buffer.from(entry.data);
@@ -50,6 +52,16 @@ async function startFileSource(files) {
       response.writeHead(status, { ...headers, 'content-length': data.length });
       if (entry.cutAt != null && entry.cutAt < data.length) {
         response.write(data.subarray(0, entry.cutAt), () => response.destroy());
+        return;
+      }
+      // A slow source sends one byte now and then, so a transfer from it lasts as long as a test needs.
+      if (entry.slow) {
+        let sent = 0;
+        const timer = setInterval(() => {
+          if (sent < data.length && !response.destroyed) return response.write(data.subarray(sent, ++sent));
+          clearInterval(timer);
+          response.end();
+        }, entry.slow);
         return;
       }
       response.end(data);

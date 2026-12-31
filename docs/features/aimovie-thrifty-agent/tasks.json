@@ -1,0 +1,360 @@
+{
+  "slug": "aimovie-thrifty-agent",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Record what Claude Code and Codex really send to a hook",
+      "layer": "tests",
+      "deps": [],
+      "acs": [
+        "AC-09"
+      ],
+      "dod": "hook-inputs.md answers every open question about both agents, and hook-inputs.test.cjs proves that each recorded sample has the fields the check reads and holds no personal path",
+      "files_hint": [
+        "tests/skills/helpers/hook-inputs.cjs",
+        "tests/skills/hook-inputs.test.cjs",
+        "docs/features/aimovie-thrifty-agent/hook-inputs.md",
+        "docs/features/aimovie-thrifty-agent/spec.md",
+        "docs/features/aimovie-thrifty-agent/sad.md",
+        "docs/features/aimovie-thrifty-agent/contracts/cli.md"
+      ],
+      "file": "docs/features/aimovie-thrifty-agent/tasks/01-real-hook-input.md",
+      "status": "done"
+    },
+    {
+      "id": "T2",
+      "title": "Move the reading of shell commands into a shared module",
+      "layer": "infra",
+      "deps": [],
+      "acs": [
+        "AC-09"
+      ],
+      "dod": "gateway-guard.test.cjs passes without any change to it, and command-line.test.cjs reads the path forms of Windows, Git Bash, WSL, macOS, and Linux",
+      "files_hint": [
+        ".agents/hooks/studio-gateway.cjs",
+        ".agents/hooks/command-line.cjs",
+        "tests/skills/command-line.test.cjs"
+      ],
+      "file": "docs/features/aimovie-thrifty-agent/tasks/02-command-reader.md",
+      "status": "done"
+    },
+    {
+      "id": "T3",
+      "title": "Remember the files a film saves outside its folder",
+      "layer": "infra",
+      "deps": [],
+      "acs": [
+        "AC-13"
+      ],
+      "dod": "saved-elsewhere.test.cjs shows that every command in the contract remembers a file saved outside the film folder, and that the saved file survives a journal that cannot be changed",
+      "files_hint": [
+        ".agents/skills/aimovie-guide/scripts/journal.cjs",
+        ".agents/skills/aimovie-guide/scripts/files.cjs",
+        ".agents/skills/aimovie-cli/scripts/studio.cjs",
+        "tests/skills/helpers/journals.cjs",
+        "tests/skills/saved-elsewhere.test.cjs"
+      ],
+      "file": "docs/features/aimovie-thrifty-agent/tasks/03-saved-elsewhere.md",
+      "status": "done"
+    },
+    {
+      "id": "T4",
+      "title": "State the current film and provided material",
+      "layer": "app",
+      "deps": [
+        "T3"
+      ],
+      "acs": [
+        "AC-12",
+        "AC-14",
+        "AC-15"
+      ],
+      "dod": "media-statements.test.cjs covers every note in the fixture list of the data model, each form of a statement, a missing and an unreadable target, and a statement that was not noted",
+      "files_hint": [
+        ".agents/skills/aimovie-guide/scripts/media.cjs",
+        "tests/skills/helpers/conversations.cjs",
+        "tests/skills/media-statements.test.cjs"
+      ],
+      "file": "docs/features/aimovie-thrifty-agent/tasks/04-media-statements.md",
+      "status": "done"
+    },
+    {
+      "id": "T5",
+      "title": "Decide which media is open",
+      "layer": "domain",
+      "deps": [
+        "T4"
+      ],
+      "acs": [
+        "AC-12",
+        "AC-13",
+        "AC-16"
+      ],
+      "dod": "media-rules.test.cjs has a passing case for every row and rule of the contract section \"What is judged\" that concerns a file or a folder",
+      "files_hint": [
+        ".agents/skills/aimovie-guide/scripts/media.cjs",
+        ".agents/skills/aimovie-guide/scripts/files.cjs",
+        "tests/skills/media-rules.test.cjs"
+      ],
+      "file": "docs/features/aimovie-thrifty-agent/tasks/05-boundary-rules.md",
+      "status": "done"
+    },
+    {
+      "id": "T6",
+      "title": "Check viewing, searching, and external tools before they run",
+      "layer": "ports",
+      "deps": [
+        "T1",
+        "T5"
+      ],
+      "acs": [
+        "AC-09"
+      ],
+      "dod": "media-boundary.test.cjs sends the samples of T1 to the hook process and gets the exit code and output of the contract for each answer",
+      "files_hint": [
+        ".agents/hooks/media-boundary.cjs",
+        "tests/skills/media-boundary.test.cjs"
+      ],
+      "file": "docs/features/aimovie-thrifty-agent/tasks/06-check-viewing.md",
+      "status": "done"
+    },
+    {
+      "id": "T7",
+      "title": "Check shell commands and note statements in them",
+      "layer": "ports",
+      "deps": [
+        "T2",
+        "T6"
+      ],
+      "acs": [
+        "AC-09",
+        "AC-14"
+      ],
+      "dod": "media-commands.test.cjs refuses copying, reading properties, uploading, and searching beyond the boundary in bash and PowerShell, and lets the harmless commands of the contract pass",
+      "files_hint": [
+        ".agents/hooks/media-boundary.cjs",
+        ".agents/hooks/command-line.cjs",
+        "tests/skills/media-commands.test.cjs"
+      ],
+      "file": "docs/features/aimovie-thrifty-agent/tasks/07-check-commands.md",
+      "status": "done"
+    },
+    {
+      "id": "T8",
+      "title": "Turn the media check on and prove its limits",
+      "layer": "wiring",
+      "deps": [
+        "T7"
+      ],
+      "acs": [
+        "AC-09",
+        "AC-13",
+        "AC-16"
+      ],
+      "dod": "media-boundary-limits.test.cjs refuses 100% of at least 20 attempts, lets at least 20 allowed cases pass, and measures at most 1 second for each whole hook process",
+      "files_hint": [
+        ".claude/settings.json",
+        ".codex/hooks.json",
+        "AGENTS.md",
+        "tests/skills/media-boundary-limits.test.cjs"
+      ],
+      "file": "docs/features/aimovie-thrifty-agent/tasks/08-turn-on-check.md",
+      "status": "done"
+    },
+    {
+      "id": "T9",
+      "title": "Store the queue and the facts for resuming, and work out the next move",
+      "layer": "domain",
+      "deps": [],
+      "acs": [
+        "AC-07"
+      ],
+      "dod": "setup-next-move.test.cjs has a passing case for every row of the next move table, and a record of the previous version opens unchanged",
+      "files_hint": [
+        ".agents/skills/aimovie-start/scripts/setup-rules.cjs",
+        "tests/skills/helpers/setup-records.cjs",
+        "tests/skills/setup-next-move.test.cjs"
+      ],
+      "file": "docs/features/aimovie-thrifty-agent/tasks/09-download-facts.md",
+      "status": "done"
+    },
+    {
+      "id": "T10",
+      "title": "Let the background process take the waiting download",
+      "layer": "infra",
+      "deps": [
+        "T9"
+      ],
+      "acs": [
+        "AC-04"
+      ],
+      "dod": "setup-download-queue.test.cjs runs two downloads in one process, and leaves the second waiting after a break, a damaged file, or a requested stop",
+      "files_hint": [
+        ".agents/skills/aimovie-start/scripts/download.cjs",
+        "tests/skills/setup-download-queue.test.cjs"
+      ],
+      "file": "docs/features/aimovie-thrifty-agent/tasks/10-next-in-queue.md",
+      "status": "done"
+    },
+    {
+      "id": "T11",
+      "title": "Show news, the next move, and the queue of downloads",
+      "layer": "app",
+      "deps": [
+        "T9"
+      ],
+      "acs": [
+        "AC-05",
+        "AC-06",
+        "AC-08"
+      ],
+      "dod": "setup-download-status.test.cjs shows that a finish is news exactly once, also after another download began, and that every state gives the output of the contract",
+      "files_hint": [
+        ".agents/skills/aimovie-start/scripts/setup.cjs",
+        "tests/skills/setup-download-status.test.cjs"
+      ],
+      "file": "docs/features/aimovie-thrifty-agent/tasks/11-download-status.md",
+      "status": "done"
+    },
+    {
+      "id": "T12",
+      "title": "Start, queue, or resume a download under the consent already given",
+      "layer": "app",
+      "deps": [
+        "T10",
+        "T11"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-04",
+        "AC-07"
+      ],
+      "dod": "setup-download-start.test.cjs covers every row of the start table, and a start from a slow source returns within 90 seconds while the transfer goes on",
+      "files_hint": [
+        ".agents/skills/aimovie-start/scripts/setup.cjs",
+        ".agents/skills/aimovie-start/references/setup.md",
+        "tests/skills/helpers/file-source.cjs",
+        "tests/skills/setup-download-start.test.cjs",
+        "tests/skills/setup-instructions.test.cjs"
+      ],
+      "file": "docs/features/aimovie-thrifty-agent/tasks/12-download-start.md",
+      "status": "done"
+    },
+    {
+      "id": "T13",
+      "title": "Carry out the director's answer about a download",
+      "layer": "app",
+      "deps": [
+        "T12"
+      ],
+      "acs": [
+        "AC-04",
+        "AC-08"
+      ],
+      "dod": "setup-download-answers.test.cjs covers resume, give-up, and stop with every code of the contract, and a stop is recorded even if the process dies first",
+      "files_hint": [
+        ".agents/skills/aimovie-start/scripts/setup.cjs",
+        ".agents/skills/aimovie-start/references/setup.md",
+        "tests/skills/setup-download-answers.test.cjs",
+        "tests/skills/setup-instructions.test.cjs"
+      ],
+      "file": "docs/features/aimovie-thrifty-agent/tasks/13-directors-answer.md",
+      "status": "done"
+    },
+    {
+      "id": "T14",
+      "title": "Say how much is left when work waits for a model",
+      "layer": "ports",
+      "deps": [
+        "T11"
+      ],
+      "acs": [
+        "AC-02"
+      ],
+      "dod": "models-in-work.test.cjs shows each download state in the refusal, no request to the studio, and an unchanged setup record",
+      "files_hint": [
+        ".agents/skills/aimovie-cli/scripts/studio.cjs",
+        ".agents/skills/aimovie-cli/references/api.md",
+        "tests/skills/models-in-work.test.cjs"
+      ],
+      "file": "docs/features/aimovie-thrifty-agent/tasks/14-waiting-work.md",
+      "status": "done"
+    },
+    {
+      "id": "T15",
+      "title": "Tell the agent when to speak about a download",
+      "layer": "docs",
+      "deps": [
+        "T13",
+        "T14"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-03",
+        "AC-05",
+        "AC-06",
+        "AC-08"
+      ],
+      "dod": "download-instructions.test.cjs finds each duty of the contract about downloads in the skills, and no instruction to report progress regularly",
+      "files_hint": [
+        ".agents/skills/aimovie-start/references/setup.md",
+        ".agents/skills/aimovie-guide/SKILL.md",
+        ".agents/skills/aimovie-guide/references/flow.md",
+        ".agents/skills/aimovie-cli/SKILL.md",
+        "tests/skills/download-instructions.test.cjs"
+      ],
+      "file": "docs/features/aimovie-thrifty-agent/tasks/15-download-instructions.md",
+      "status": "done"
+    },
+    {
+      "id": "T16",
+      "title": "Tell the agent which media it may use",
+      "layer": "docs",
+      "deps": [
+        "T7"
+      ],
+      "acs": [
+        "AC-10",
+        "AC-11",
+        "AC-12",
+        "AC-14",
+        "AC-15"
+      ],
+      "dod": "media-instructions.test.cjs finds the statement, each duty about media, and the next action for every media code in the skills, and no advice to use files outside the library as candidates",
+      "files_hint": [
+        ".agents/skills/aimovie-guide/SKILL.md",
+        ".agents/skills/aimovie-guide/references/production.md",
+        ".agents/skills/aimovie-guide/references/progress.md",
+        ".agents/skills/aimovie-cli/SKILL.md",
+        ".agents/skills/aimovie-cli/references/api.md",
+        "tests/skills/media-instructions.test.cjs"
+      ],
+      "file": "docs/features/aimovie-thrifty-agent/tasks/16-media-instructions.md",
+      "status": "done"
+    },
+    {
+      "id": "T17",
+      "title": "Try it live with two downloads and two agents",
+      "layer": "tests",
+      "deps": [
+        "T8",
+        "T15",
+        "T16"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-03",
+        "AC-05",
+        "AC-10",
+        "AC-11"
+      ],
+      "dod": "live-run.md records 2 of 2 live downloads with 0 unrequested progress messages, other film work done, and 0 outside media opened, and 10 of 10 prepared conversations that end with a question to the director",
+      "files_hint": [
+        "docs/features/aimovie-thrifty-agent/live-run.md"
+      ],
+      "file": "docs/features/aimovie-thrifty-agent/tasks/17-live-run.md",
+      "status": "blocked"
+    }
+  ]
+}

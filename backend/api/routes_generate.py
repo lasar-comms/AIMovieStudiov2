@@ -20,6 +20,7 @@ from core.drivers.base import (
     VideoGenerationRequest,
 )
 from core.drivers.lora_utils import fetch_lora_list
+from core.logic.generation_preparation import film_context, model_request, prepare_generation
 
 router = APIRouter()
 
@@ -331,8 +332,10 @@ async def generate_image(
     seed: Optional[int] = None,
     reference_image_paths: List[str] = None,
     extra_params: Optional[str] = None,
+    project_id: Optional[str] = None,
+    look_source_project_id: Optional[str] = None,
 ):
-    """Generate an image using the selected driver.
+    """Generate an image using the selected driver. With a project, its approved look is added.
 
     extra_params: JSON-encoded string with optional keys like {"loras": [...], "cfg": ..., "steps": ...}
     """
@@ -347,7 +350,9 @@ async def generate_image(
         except (json.JSONDecodeError, TypeError):
             parsed_extra = {}
 
-    req = ImageGenerationRequest(
+    film = await film_context(VAULT_DIR, project_id, look_source_project_id)
+    req = model_request(
+        ImageGenerationRequest,
         prompt=prompt,
         negative_prompt=negative_prompt,
         width=width,
@@ -356,7 +361,7 @@ async def generate_image(
         reference_image_paths=reference_image_paths or [],
         extra_params=parsed_extra,
     )
-    response = await driver.generate(req)
+    response = await (await prepare_generation(driver, req, film)).submit()
     return response.model_dump()
 
 

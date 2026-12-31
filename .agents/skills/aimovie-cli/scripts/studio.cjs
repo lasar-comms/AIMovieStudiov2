@@ -8,7 +8,7 @@ const execFileAsync = promisify(execFile);
 const { createHash, randomUUID } = require('node:crypto');
 const journal = require('../../aimovie-guide/scripts/journal.cjs');
 const flow = require('../../aimovie-guide/scripts/flow.cjs');
-const { outputFile, outputNeedsFilm } = require('../../aimovie-guide/scripts/files.cjs');
+const { outputFile, outputNeedsFilm, rememberFile } = require('../../aimovie-guide/scripts/files.cjs');
 const { SetupError, confirmedHere, confirmModel, readRecord, updateRecord } = require('../../aimovie-start/scripts/setup-rules.cjs');
 const { bringsResult, captionModel, captionedOperations, classify, fixedModels, isFree, kindOfWork, mainKind, operationClasses, runsHere, stepOf } =
   require('./policy.cjs');
@@ -21,7 +21,7 @@ const { loadStudio, edit, sample, catalog } = require('./editor.cjs');
 const {storyboard} = require('./storyboard.cjs');
 const usage = [
   'studio.cjs models | films | project | review | confirm | overview | link | duplicate | breakdown | regenerate | shot | clip',
-  'studio.cjs intake | match | storyboard-answer | no-references',
+  'studio.cjs intake | match | storyboard-answer | no-references | sync-look',
   'studio.cjs export check | export film | export draft | export edl | export xml',
   'studio.cjs routes [filter] | schema OP | call OP | job OP | resume | finish',
   'studio.cjs timeline | previs | sample | capture | presets | download | health',
@@ -38,6 +38,7 @@ const usage = [
   'Work: --session NAME (or AIMOVIE_SESSION) --step ID, or --step none for work outside the plan',
   'match: {project_id, scenes:[{plan_scene_id, scene_id}], references:[{plan_reference_id, asset_id}]}',
   'storyboard-answer: {project_id, scene_id, version, approved, words}. no-references: {project_id, scene_id, words}',
+  'sync-look: {project_id}. Sends the look of the approved idea again. A review does it too.',
   'intake: {project_id, answers:[{flow_step, scene:{scene_id}, answer:"skip|now|finished", extent, ...}], words}',
   'Plan: --plan-scene ID or --plan-reference ID when saving a scene or library item, or none for work outside the plan',
   'models: {project_id, kind}, both optional. Model of one result: the field of the operation, or --model ID',
@@ -57,7 +58,7 @@ const inputFields = {
   timeline: ['actions'], previs: ['actions'], sample: ['actions', 'frame'], capture: ['actions'],
   intake: ['answers', 'words'], match: ['scenes', 'references'], 'no-references': ['scene_id', 'words'],
   'storyboard-answer': ['scene_id', 'version', 'approved', 'words'],
-  models: ['kind'], films: [], project: ['name', 'description', 'key', 'revision', 'words'],
+  models: ['kind'], films: [], 'sync-look': [], project: ['name', 'description', 'key', 'revision', 'words'],
   presets: ['section', 'angle', 'next_angle', 'used'], download: ['url'], routes: [], schema: [], health: [],
 };
 const options = Object.fromEntries(['input','json','project','base','out','timeout','interval','session','step','for','scene',
@@ -128,9 +129,26 @@ async function request(url, init = {}) {
   }
   if (!response.ok) {
     const error = await response.text();
+    const refused = refusedPreparation(error);
+    if (refused) {
+      throw new journal.JournalError('studio.request_failed',
+        clean(refused.message.slice(0, 1500)).replace(/[.\s]*$/, '. ') + 'Correct the request, then repeat the same command and model.',
+        { status: response.status, reason: refused.code }, 1);
+    }
     throw new journal.JournalError('studio.request_failed', 'HTTP ' + response.status + ' ' + clean(error.slice(0,1500)), { status: response.status }, 1);
   }
   return response;
+}
+// The studio explains why a generation did not start in a form that is safe to show.
+const preparationRefusals = ['generation.prompt_preparation_failed', 'generation.look_source_rejected',
+  'generation.invalid_request', 'generation.not_found'];
+function refusedPreparation(text) {
+  try {
+    const { code, message } = JSON.parse(text);
+    return preparationRefusals.includes(code) && typeof message === 'string' ? { code, message } : null;
+  } catch {
+    return null;
+  }
 }
 async function discover() {
   const spec = flags.offline ? require('../references/openapi.json') :
@@ -395,6 +413,13 @@ function filmModel(data, kind) {
 const describesImages = (data) => data?.flow?.models?.some(({ kind, modelId }) =>
   kind === 'image_description' && modelId === captionModel) ?? false;
 
+// Where the download of a starter model stands, or null. This only reads, so its news stays for the look at the download.
+async function starterDownload(starter) {
+  if (!starter) return null;
+  const { modelDownload } = require('../../aimovie-start/scripts/setup.cjs');
+  return modelDownload(starter, { directory: journal.folder }).catch(() => null);
+}
+
 // Chooses the model of a generation. There is no default: without a choice the director is asked.
 async function workModel(name, kind, named, data) {
   const { engine, models } = await modelCatalogue();
@@ -414,7 +439,9 @@ async function workModel(name, kind, named, data) {
   if (model.local) {
     if (engine !== 'running') refuse('engine.not_responding', 'The generation engine does not answer', { modelId });
     const { installed, confirmed, starter, install } = model;
-    if (installed === 'no') refuse('model.not_installed', 'Files of this model are missing', { modelId, starter, install });
+    if (installed === 'no') {
+      refuse('model.not_installed', 'Files of this model are missing', { modelId, starter, install, download: await starterDownload(starter) });
+    }
     if (!confirmed && !flags['first-use-told']) {
       refuse('model.first_use', 'This model has produced nothing on this computer yet. Tell the director first', { modelId });
     }
@@ -1298,6 +1325,10 @@ async function call(name, args = {}, internal = {}) {
     refuse('operation.unclassified', 'Angles belong to a shot, which only the job command knows. Use job with body.shot_id',
       { operation: name, useInstead: 'job' });
   }
+  if (baseClass === 'look' && !internal.skipGuard) {
+    refuse('operation.unclassified', 'The studio takes the look from the approved idea in the journal',
+      { operation: name, useInstead: 'sync-look' });
+  }
   if (name === 'create_project' && !internal.skipGuard) {
     refuse('operation.unclassified', 'Use the project command, which also starts the journal of the film',
       { operation: name, useInstead: 'project' });
@@ -1316,7 +1347,9 @@ async function call(name, args = {}, internal = {}) {
     body = query.reference_image_paths;
     delete query.reference_image_paths;
   }
-  if (args.project_id) {
+  // A picture for the library is not part of the film yet, so the studio must not add the look to it.
+  const forLibrary = name === 'generate_image' && (flags.for ?? (internal.record?.save && 'reference')) === 'reference';
+  if (args.project_id && !forLibrary) {
     const target = pathParams.some(p => p.name === 'project_id') ? params :
       queryParams.some(p => p.name === 'project_id') ? query :
       fields?.project_id && op.type === 'multipart/form-data' ? form :
@@ -2482,6 +2515,39 @@ async function reviewReservation(args, data) {
   return { finding, saved, ...summary };
 }
 
+const shownLook = ({ approvalRevision, syncStatus }) => ({ approvalRevision, syncStatus });
+
+// Makes the look of the approved idea effective in the studio. A failure leaves it pending, never lost.
+async function sendLook(project, data) {
+  const look = data?.flow?.idea?.lookApproval;
+  if (look?.syncStatus !== 'pending') return look ? shownLook(look) : null;
+  const { approvalRevision, lookText } = look;
+  let { legacyInstanceId } = look;
+  try {
+    const target = { project_id: project.projectId };
+    if (!project.createdAt && !legacyInstanceId) {
+      // The journal of an undated film exists only after the director confirmed which film it is.
+      ({ legacy_instance_id: legacyInstanceId } = await call('bind_approved_look',
+        { ...target, body: { confirmed: true } }, { skipGuard: true }));
+      journal.recordLook({ key: data.key, approvalRevision, legacyInstanceId });
+    }
+    const answer = await call('sync_approved_look', { ...target, body: { approval_revision: approvalRevision, look_text: lookText,
+      ...(project.createdAt ? { project_created_at: project.createdAt } : { legacy_instance_id: legacyInstanceId }) } }, { skipGuard: true });
+    if (answer.approval_revision === approvalRevision) {
+      journal.recordLook({ key: data.key, approvalRevision, confirmed: true });
+    }
+  } catch (error) {
+    if (!/^studio\.|^journal\.locked$|^operation\./.test(error.code)) throw error;
+    return { ...shownLook(look), reason: { code: error.code, ...(error.details?.status ? { status: error.details.status } : {}) } };
+  }
+  return shownLook(journal.read(data.key).flow.idea.lookApproval);
+}
+
+async function syncLook(args) {
+  const { project, data } = await activeFilm(args.project_id);
+  return { look: await sendLook(project, data) };
+}
+
 async function reviewFilm(args) {
   check(args.key || args.project_id, 'Provide the film project ID or journal key');
   const known = args.key ? journal.read(args.key) : null;
@@ -2511,6 +2577,8 @@ async function reviewFilm(args) {
         { project, candidates: [{ key: known.key, name: known.name, projectId: known.projectId, createdAt: known.createdAt }] });
     }
     if (args.reservation_id) return reviewReservation(args, data);
+    const look = await sendLook(project, data);
+    if (look) data = journal.read(data.key);
     const [facts, models] = await Promise.all([readFacts(project, data), filmModels(data)]);
     data = saveMatches(data, facts.matched);
     const answers = new Map((data?.shots ?? []).map(({ id, approvedTakes = [], declinedTakes = [] }) =>
@@ -2537,7 +2605,7 @@ async function reviewFilm(args) {
     const updated = journal.recordReview({ key: data.key, revision: data.revision, differences, descriptions,
       position: inFlow(data) ? shownPosition(state) : undefined, storyboards,
       sceneHistory: !data.plan?.scenes ? { scenes: facts.studio.scenes, replacedSceneIds: state.replaced } : undefined });
-    return { ...reviewSummary(updated.data, 'available', differences, takes), ...summary };
+    return { ...reviewSummary(updated.data, 'available', differences, takes), ...summary, ...(look ? { look } : {}) };
   } catch (error) {
     if (error.code !== 'studio.unavailable' || args.reservation_id) throw error;
     return reviewOffline(known ?? offlineJournal(projectId));
@@ -2713,11 +2781,11 @@ async function handoffExport(args, mode, edit) {
   check(flags.out, 'Provide --out for the editing file');
   const result = await call('export_' + mode, { project_id: args.project_id }, { skipGuard: true });
   await fs.promises.writeFile(flags.out, typeof result === 'string' ? result : JSON.stringify(result), { flag: 'wx' });
-  journal.recordStudioChange({
+  const { key } = journal.recordStudioChange({
     ...edit.project, key: edit.data?.key, operation: 'export_' + mode, object: { type: 'edit', id: args.project_id },
     before: null, after: { file: flags.out, media: edit.media },
   });
-  return { file: flags.out, media: edit.media, ...editorHandoff };
+  return { file: flags.out, media: edit.media, ...editorHandoff, ...rememberFile(key, flags.out) };
 }
 
 function filmExportReady(report) {
@@ -2854,6 +2922,7 @@ async function finishRender(holder, job, intent, once = false) {
   const differences = [];
   let actual;
   let fileHash;
+  let copied = false;
   const temporary = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'aimovie-export-'));
   try {
     const destination = path.join(temporary, 'export.mp4');
@@ -2862,7 +2931,10 @@ async function finishRender(holder, job, intent, once = false) {
     const hash = createHash('sha256');
     for await (const chunk of fs.createReadStream(destination)) hash.update(chunk);
     fileHash = hash.digest('hex');
-    if (destinationFile) await fs.promises.copyFile(destination, destinationFile, fs.constants.COPYFILE_EXCL);
+    if (destinationFile) {
+      await fs.promises.copyFile(destination, destinationFile, fs.constants.COPYFILE_EXCL);
+      copied = true;
+    }
   } catch (error) {
     differences.push({ field: 'file', reason: error.message });
   } finally {
@@ -2905,6 +2977,7 @@ async function finishRender(holder, job, intent, once = false) {
     file, exported: destinationFile ? path.resolve(destinationFile) : file, actual, draft, differences, fingerprint: verifiedSnapshot,
     accepted: intent.accepted, finding: 'result_saved',
   });
+  const remembered = copied ? rememberFile(holder.key, destinationFile) : {};
   if (!draft && differences.length) {
     refuse('export.mismatch', 'The rendered file did not match the approved edit', { file: destinationFile ?? file, differences }, 1);
   }
@@ -2912,7 +2985,7 @@ async function finishRender(holder, job, intent, once = false) {
   if (unsaved) {
     refuse('export.not_saved', 'The draft was rendered in the studio, but its file could not be read or copied', { file, reason: unsaved.reason }, 1);
   }
-  return { outcome: 'done', file: destinationFile ?? file, ...(draft ? { draft: true, leftOutScenes: intent.leftOutScenes ?? [] } : {}), actual, ...saved };
+  return { outcome: 'done', file: destinationFile ?? file, ...(draft ? { draft: true, leftOutScenes: intent.leftOutScenes ?? [] } : {}), actual, ...saved, ...remembered };
 }
 
 // Ties each clip of the edit to the scene of its shot and says which scenes can be exported.
@@ -3003,6 +3076,7 @@ async function main() {
   }
   if (command === 'models') return print(await listModels(args));
   if (command === 'intake') return print(await takeInFilm(args));
+  if (command === 'sync-look') return print(await syncLook(args));
   if (command === 'match') return printWork(await matchPlan(args));
   if (command === 'storyboard-answer') return printWork(await answerStoryboard(args));
   if (command === 'no-references') return printWork(await answerNoReferences(args));
@@ -3011,20 +3085,22 @@ async function main() {
     check(flags.out && args.url?.startsWith('/assets/'), 'Expected /assets/ URL and --out');
     const url = assetUrl(args.url);
     check(url.pathname.startsWith('/assets/'), 'Invalid asset path');
+    const parts = url.pathname.split('/');
+    // The shared folder of results belongs to no film.
+    const projectId = parts.length > 3 && parts[2] !== 'generated' ? decodeURIComponent(parts[2]) : '';
+    const needsFilm = outputNeedsFilm(flags.out);
+    if (needsFilm) check(!args.project_id || args.project_id === decodeURIComponent(parts[2]), 'The file belongs to another project');
     let key;
-    if (outputNeedsFilm(flags.out)) {
-      const projectId = decodeURIComponent(url.pathname.split('/')[2]);
-      check(!args.project_id || args.project_id === projectId, 'The file belongs to another project');
-      if (projectId && url.pathname.split('/').length > 3) {
-        const { data } = await activeFilm(projectId);
-        key = data?.key;
-      }
+    try {
+      if (projectId) key = (await activeFilm(projectId)).data?.key;
+    } catch (error) {
+      if (needsFilm) throw error;
     }
     const file = outputFile(flags.out, key);
     check(!fs.existsSync(file), 'Output file exists');
     const response = await request(url);
     await pipeline(response.body, fs.createWriteStream(file, { flags: 'wx' }));
-    return process.stdout.write(JSON.stringify({ file }) + '\n');
+    return process.stdout.write(JSON.stringify({ file, ...rememberFile(key, file) }) + '\n');
   }
   if (['overview','duplicate','link','breakdown','regenerate','shot','clip'].includes(command))
     {

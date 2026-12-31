@@ -131,6 +131,8 @@ class ShotFrameGenerateRequest(BaseModel):
     zoom: Optional[float] = None
     prompt_override: Optional[str] = None
     extra_params: Dict[str, Any] = Field(default_factory=dict, description="Model-specific extra params (e.g. loras, cfg, steps)")
+    project_id: Optional[str] = Field(None, description="Film of the shot. It must match the shot when given")
+    look_source_project_id: Optional[str] = Field(None, description="Film whose look to use. Only the current film is accepted")
 
 
 class ShotVariationRequest(BaseModel):
@@ -149,6 +151,7 @@ class ShotVariationRequest(BaseModel):
     reference_image_paths: Optional[List[str]] = None
     extra_params: Dict[str, Any] = Field(default_factory=dict)
     shot_type: ShotType = ShotType.MEDIUM
+    look_source_project_id: Optional[str] = Field(None, description="Film whose look to use. Only the current film is accepted")
 
 
 class ShotVideoGenerateRequest(BaseModel):
@@ -180,6 +183,7 @@ class ShotVideoGenerateRequest(BaseModel):
     prompt_override: Optional[str] = Field(None, description="Manual override of the auto-compiled prompt")
     skip_continuity: bool = Field(default=False, description="If True, do not auto-inject previous shot's last frame as first frame")
     extra_params: Dict[str, Any] = Field(default_factory=dict, description="Model-specific extra params (e.g. enhance_prompt for LTX IA2V)")
+    look_source_project_id: Optional[str] = Field(None, description="Film whose look to use. Only the current film is accepted")
 
 
 class LongTakeRequest(BaseModel):
@@ -212,6 +216,7 @@ class LongTakeRequest(BaseModel):
     extra_params: Dict[str, Any] = Field(default_factory=dict, description="Model-specific extra params (e.g. steps, cfg)")
     skip_continuity: bool = Field(default=False)
     reference_image_paths: List[str] = Field(default_factory=list, description="Additional reference images (subject/scene/style lock) passed to every segment")
+    look_source_project_id: Optional[str] = Field(None, description="Film whose look to use. Only the current film is accepted")
 
     @model_validator(mode="after")
     def validate_keyframes(self):

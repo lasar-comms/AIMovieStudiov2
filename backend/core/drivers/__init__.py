@@ -182,7 +182,7 @@ def list_video_drivers() -> List[DriverInfo]:
         driver_id="ltx_video_2_3",
         display_name="LTX Video 2.3 (ComfyUI)",
         category=DriverCategory.LOCAL,
-        supported_features=["text_to_video", "image_to_video", "first_last_frame", "image_audio_to_video", "prompt_enhance", "camera_control"],
+        supported_features=["text_to_video", "image_to_video", "first_last_frame", "image_audio_to_video", "camera_control"],
         max_duration_seconds=10.0,
         max_reference_images=1,
         max_reference_videos=1,

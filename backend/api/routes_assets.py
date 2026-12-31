@@ -18,6 +18,7 @@ from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Query
 from fastapi.responses import JSONResponse, FileResponse
 from pydantic import BaseModel
 
+from core.logic.approved_look import is_private_asset_path
 from core.schemas.asset import (
     Asset, AssetType, AssetStatus, AssetCreateRequest,
     AssetGenerateRequest, AssetResponse,
@@ -150,19 +151,31 @@ def _ffprobe_duration(path: Path) -> Optional[float]:
     return None
 
 
+def _public_media(directory: Path, extensions: set):
+    return sorted(
+        (
+            path for path in directory.iterdir()
+            if path.suffix.lower() in extensions
+            and not is_private_asset_path(path, VAULT_DIR)
+            and path.is_file()
+        ),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+
+
 def _list_videos_sync(videos_dir: Path, project_id: str, allowed_extensions: set) -> list:
     """Build the video listing (stat + ffprobe per file). Runs in a worker thread."""
     videos = []
-    for p in sorted(videos_dir.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True):
-        if p.is_file() and p.suffix.lower() in allowed_extensions:
-            stat = p.stat()
-            videos.append({
-                "filename": p.name,
-                "video_url": f"/assets/{project_id}/videos/{p.name}",
-                "size_bytes": stat.st_size,
-                "modified_at": datetime.utcfromtimestamp(stat.st_mtime).isoformat(),
-                "duration_seconds": _ffprobe_duration(p),
-            })
+    for p in _public_media(videos_dir, allowed_extensions):
+        stat = p.stat()
+        videos.append({
+            "filename": p.name,
+            "video_url": f"/assets/{project_id}/videos/{p.name}",
+            "size_bytes": stat.st_size,
+            "modified_at": datetime.utcfromtimestamp(stat.st_mtime).isoformat(),
+            "duration_seconds": _ffprobe_duration(p),
+        })
     return videos
 
 
@@ -278,14 +291,14 @@ async def list_images(project_id: str = Query(default="default")):
     allowed_extensions = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff", ".gif"}
     images = []
 
-    for p in sorted(images_dir.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True):
-        if p.is_file() and p.suffix.lower() in allowed_extensions:
-            images.append({
-                "filename": p.name,
-                "image_url": f"/assets/{project_id}/images/{p.name}",
-                "size_bytes": p.stat().st_size,
-                "modified_at": datetime.utcfromtimestamp(p.stat().st_mtime).isoformat(),
-            })
+    for p in _public_media(images_dir, allowed_extensions):
+        stat = p.stat()
+        images.append({
+            "filename": p.name,
+            "image_url": f"/assets/{project_id}/images/{p.name}",
+            "size_bytes": stat.st_size,
+            "modified_at": datetime.utcfromtimestamp(stat.st_mtime).isoformat(),
+        })
 
     return {"project_id": project_id, "images": images}
 

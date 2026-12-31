@@ -12,8 +12,8 @@ const rules = require('../../.agents/skills/aimovie-start/scripts/setup-rules.cj
 
 const load = () => require('../../.agents/skills/aimovie-start/scripts/setup.cjs');
 
-test('no request precedes consent, and stop resumes the same offer without a second consent', async (t) => {
-  const { downloadList, saveConsent, downloadStart, downloadStatus, downloadStop } = load();
+test('no request precedes consent, and after a stop the director’s word resumes the same offer without a second consent', async (t) => {
+  const { downloadList, saveConsent, downloadStart, downloadStatus, downloadStop, downloadResume } = load();
   const { runDownload } = require('../../.agents/skills/aimovie-start/scripts/download.cjs');
   const directory = await fs.realpath(await fs.mkdtemp(join(tmpdir(), 'aimovie-download-commands-')));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
@@ -66,7 +66,8 @@ test('no request precedes consent, and stop resumes the same offer without a sec
   const secondOffer = await downloadList('image', options);
   assert.equal(secondOffer.consentCovers, true);
   assert.equal(secondOffer.offerId, null);
-  await downloadStart(options);
+  await assert.rejects(downloadStart(options), { code: 'download.ask_director' });
+  await downloadResume({ downloadId: stopped.downloadId, words: 'Go on' }, options);
   await worker;
   assert.equal((await downloadStatus(options)).state, 'finished');
   assert.deepEqual(await fs.readFile(join(directory, file.name)), data);

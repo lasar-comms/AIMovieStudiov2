@@ -32,7 +32,7 @@ Contents: [Projects and screenplays](#projects-and-screenplays) · [Library](#li
 | `save_image_from_url` | query.image_url | |
 | `save_generated_image` | body.image_url, name, asset_type, prompt, optional asset_id | Replacing an existing asset image requires recorded consent. Stored without a new description, as above. |
 
-`download --out C:/work/picture.png` with `{"url":"/assets/P/images/picture.png"}` copies a file from local storage and returns its actual path in `file`. If Git would track the requested file, the copy goes to the film's working folder. An existing file is kept.
+`download --out C:/work/picture.png` with `{"url":"/assets/P/images/picture.png"}` copies a file from local storage and returns its actual path in `file`. If Git would track the requested file, the copy goes to the film's working folder. An existing file is kept. `remembered` says whether the film's journal knows a place outside the film folder. With `false`, say that the director will have to name the file again in a later conversation.
 
 ## Scenes and storyboards
 
@@ -129,10 +129,21 @@ The CLI uses the model named in the call, then the film's model for exactly this
 | --- | --- |
 | `model.not_chosen` | The film has no model for this work. Show those in `models` with what is known about each, and ask which one to use, here or for the whole film |
 | `model.cannot_do` | Say why from `reason`, and offer those in `models` |
-| `model.not_installed` | Only this work waits. For a `starter` model, offer the download with `setup.cjs download list --model image` or `video`. For another one, name the files and folders in `install` |
+| `model.not_installed` | Only this work waits. For a `starter` model look at `download`, see below. For another one, name the files and folders in `install` |
 | `engine.not_responding` | ComfyUI is silent, so call nothing missing. Offer to start it. Only work with local models waits |
 | `model.first_use` | Say that this model has made nothing on this computer yet, then repeat with `--first-use-told`. This is news, not a question of consent |
 | `generation.paid_long_take` | Offer separate clips |
+
+With `model.not_installed`, `download` says where the download of a starter model stands. Do not change the model yourself, though the director may choose another one. A download is no reason to go past an unfinished flow step.
+
+| `download.state` | What to do |
+| --- | --- |
+| `null` instead of `download` | Offer the download with `setup.cjs download list --model image` or `video` |
+| `running` | Say that this work waits and how much is left, from `remainingBytes`. Offer other work that can be done now |
+| `waiting` | The same, and say that this download follows the other one |
+| `stopped` | Look with `setup.cjs download status` and follow `next` |
+| `given_up` | The director set it aside. Ask whether to go on with it, then use `setup.cjs download resume` |
+| `finished` | The files are verified, but ComfyUI does not see them all. Run `setup.cjs download list` for this model |
 
 - When a result has `confirmedModel`, say that this model now works on this computer, for every film.
 - `generate_turnaround_sheet` and `analyze_character` each use one fixed model of the studio. It still has to be chosen, with `--model` or for the film.

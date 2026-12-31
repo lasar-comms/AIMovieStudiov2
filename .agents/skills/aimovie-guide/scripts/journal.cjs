@@ -82,6 +82,8 @@ function validate(project) {
       && new Set(project.otherFilms.map(({ key }) => key)).size === project.otherFilms.length,
     'Invalid list of other films');
   }
+  checkPart(project, 'savedElsewhere', (files) => everyRow((entry) => text(entry.path) && path.isAbsolute(entry.path)
+    && text(entry.at))(files) && unique(files.map((entry) => entry.path)));
 }
 
 const workKinds = ['image', 'video', 'image_with_references', 'camera_angles', 'image_description',
@@ -133,10 +135,17 @@ function validLastPosition(value) {
     && (!('replacedSceneIds' in value) || (Array.isArray(value.replacedSceneIds) && value.replacedSceneIds.every(text)));
 }
 
+function validLook(look) {
+  return object(look) && Number.isSafeInteger(look.approvalRevision) && look.approvalRevision >= 0 && text(look.lookText)
+    && ['pending', 'confirmed'].includes(look.syncStatus)
+    && (!('legacyInstanceId' in look) || text(look.legacyInstanceId));
+}
+
 function validateFlow(flow) {
   check(object(flow) && ('openedAt' in flow ? text(flow.openedAt) && !('intake' in flow) : validIntake(flow.intake)),
     'Invalid flow');
-  checkPart(flow, 'idea', (idea) => answered(idea) && text(idea.description));
+  checkPart(flow, 'idea', (idea) => answered(idea) && text(idea.description)
+    && (!('lookApproval' in idea) || validLook(idea.lookApproval)));
   checkPart(flow, 'skips', everyRow(validSkip));
   checkPart(flow, 'leftOutScenes', everyRow((entry) => answered(entry) && sceneReference(entry.scene)));
   checkPart(flow, 'models', (models) => everyRow((entry) =>
@@ -274,6 +283,8 @@ function update(input) {
   check(object(input), 'Expected a JSON object');
   const { key, revision, source, note, changes, verified } = input;
   check(['studio', 'local', 'user', 'plan'].includes(source) && text(note), 'Expected source and note');
+  check(!object(changes) || !('savedElsewhere' in changes), 'Only saving a file changes this list',
+    'journal.field_protected', { field: 'savedElsewhere' }, 2);
   check(object(changes) && Object.keys(changes).every(field => fields.includes(field)), 'Unknown field in changes');
   check(verified === undefined || (typeof verified === 'boolean' && source === 'studio'), 'Only studio can verify');
   check(key === undefined || keyPattern.test(key), 'Invalid key');
@@ -530,13 +541,30 @@ function checkOrder(data, flowStep) {
 function approveIdea(input) {
   return changeJournal(input, 'approve-idea', (data, history, now) => {
     check(text(input.description) && text(input.words), 'Expected a description and the director’s words');
+    check(input.lookText === undefined || text(input.lookText), 'Expected the exact look text that the director approved');
     // This may be the first answer about a film that was started earlier.
     if (data.flow?.openedAt) checkOrder(data, 4);
     data.flow ??= { intake: { startedAt: now } };
-    data.flow.idea = { description: input.description, at: now, words: input.words };
-    Object.assign(history, { flowStep: 4, words: input.words, idea: data.flow.idea });
+    const known = data.flow.idea?.lookApproval;
+    // The revision that this answer gets orders the approvals in the studio, so it never changes afterwards.
+    const look = !input.lookText ? known : { approvalRevision: data.revision + 1, lookText: input.lookText,
+      syncStatus: 'pending', ...(known?.legacyInstanceId ? { legacyInstanceId: known.legacyInstanceId } : {}) };
+    data.flow.idea = { description: input.description, at: now, words: input.words, ...(look ? { lookApproval: look } : {}) };
+    Object.assign(history, { flowStep: 4, words: input.words, idea: structuredClone(data.flow.idea) });
     return { finished: [{ flowStep: 4, scene: null }], next: undefined };
   });
+}
+
+// Records what the studio answered about a look. An answer about an earlier approval changes nothing.
+function recordLook({ key, approvalRevision, legacyInstanceId, confirmed }) {
+  return changeJournal({ key }, 'sync-look', (data, history) => {
+    const look = data.flow?.idea?.lookApproval;
+    if (look?.approvalRevision !== approvalRevision || look.syncStatus === 'confirmed') return { unchanged: true };
+    if (legacyInstanceId) look.legacyInstanceId = legacyInstanceId;
+    if (confirmed) look.syncStatus = 'confirmed';
+    Object.assign(history, { source: 'studio', approvalRevision, syncStatus: look.syncStatus });
+    return { next: undefined };
+  }, { requireRevision: false });
 }
 
 function chooseModel(input) {
@@ -1450,6 +1478,12 @@ function linkProject(input) {
     else delete data.createdAt;
     data.identityLink = { projectId, at: now, words };
     data.verifiedAt = null;
+    const look = data.flow?.idea?.lookApproval;
+    if (look) {
+      // The other project does not have this look yet.
+      look.syncStatus = 'pending';
+      delete look.legacyInstanceId;
+    }
     history.after = filmIdentity(data);
     history.words = words;
     history.flowStep = 3;
@@ -1626,7 +1660,10 @@ function applyIntakeAnswer(data, { flowStep, answer, scene, extent, finished }, 
     return { toDo: asked };
   }
   const { description, storyboard, takes, finishedExport } = finished;
-  if (description) data.flow.idea = { description, at, words };
+  if (description) {
+    const look = data.flow.idea?.lookApproval;
+    data.flow.idea = { description, at, words, ...(look ? { lookApproval: look } : {}) };
+  }
   if (storyboard) sceneRow(data, scene.sceneId).storyboard = { ...storyboard, at, words };
   if (takes) addApprovedTakes(data, takes, at, words);
   if (finishedExport) data.flow.finishedExport = { ...finishedExport, provenBy: 'director', at, words };
@@ -1831,12 +1868,22 @@ function withLock(action) {
   }
 }
 
+// Keeps the place of a file that the film saved outside its folder, so that later conversations know it as the film's own.
+function rememberSavedFile(key, file) {
+  const { revision } = changeJournal({ key }, 'save-elsewhere', (data, history, at) => {
+    data.savedElsewhere = [...(data.savedElsewhere ?? []).filter((entry) => entry.path !== file), { path: file, at }];
+    Object.assign(history, { source: 'local', note: 'Saved a file outside the film folder', after: { file } });
+  }, { requireRevision: false });
+  return { key, revision };
+}
+
 function save(input) {
   return withLock(() => update(input));
 }
 
 module.exports = {
+  keyPattern, rememberSavedFile,
   modelsForApproval,
-  namedToDo, takeIn, waitsFor, answerScene, linkEntries, linkPlan, recordPlanMatch, openFilm, check, text, namedScene, journalFacts, journalFile: journal, publicReservation, refuseMissing, sameScene, cancelReservation, recordShot, reopenChanged, outsidePlan, workingSteps, JournalError, folder, setupTestProject, read, projects, save, approveIdea, chooseModel, skipSteps, leaveOut, declineTakes, chooseReadyMaterial, changePlan, changeStep, approveTakes, acceptLosses, recordConsent, releaseReservation, linkProject, otherFilm, findFilm,
+  namedToDo, takeIn, waitsFor, answerScene, linkEntries, linkPlan, recordPlanMatch, openFilm, check, text, namedScene, journalFacts, journalFile: journal, publicReservation, refuseMissing, sameScene, cancelReservation, recordShot, reopenChanged, outsidePlan, workingSteps, JournalError, folder, setupTestProject, read, projects, save, approveIdea, recordLook, chooseModel, skipSteps, leaveOut, declineTakes, chooseReadyMaterial, changePlan, changeStep, approveTakes, acceptLosses, recordConsent, releaseReservation, linkProject, otherFilm, findFilm,
   buildFingerprint, compareFingerprints, stepChanges, studioTime, invalidateSteps, hashValue, recordStudioChange, confirmJournalSteps, markConfirmed, recordReview,
   reserve, attachJob, finishReservation, requireConsent, findConsent, findReservationConflict, cleanJobRecord, changeJournal, derivePlan, nextStep, validate, withLock, write };

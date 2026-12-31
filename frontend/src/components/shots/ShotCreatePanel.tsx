@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { useStudioStore } from "@/lib/store";
+import { isFilmOpen, useStudioStore } from "@/lib/store";
 import {
+  generationError,
   fetchShots, createShot, deleteShot, reorderShots,
   generateShotFrame, checkShotFrameStatus, updateShot,
   fetchScenes, saveImageFromUrl,
@@ -104,6 +105,8 @@ export function ShotCreatePanel({
   const poll = useGenerationPolling();
   const submissionRef = useRef(false);
   const panelRef = useRef<HTMLDivElement>(null);
+  // The shot of a refused attempt. The next attempt uses it instead of adding another empty shot.
+  const refusedShotRef = useRef<ShotResponse | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const busy = submitting || poll.isRunning;
 
@@ -117,6 +120,7 @@ export function ShotCreatePanel({
     setSubmitting(true);
     const wasFirstShot = isFirstShotInScene;
 
+    poll.setError(null);
     poll.setStatus("Creating shot…");
 
     try {
@@ -124,7 +128,17 @@ export function ShotCreatePanel({
         ? newPrompt.slice(0, 40) + (newPrompt.length > 40 ? "..." : "")
         : `Camera: H${camHorizontal}° V${camVertical}° Z${camZoom.toFixed(1)}`;
       const effectiveShotType = wasFirstShot ? "establishing" : "subsequent";
-      const shot = await createShot(projectId, shotName, newPrompt || "", selectedSceneId || undefined, effectiveShotType);
+      const refused = refusedShotRef.current;
+      const reusable = refused?.scene_id === selectedSceneId && sortedShots.some((s) => s.id === refused?.id) ? refused : null;
+      const shot = reusable
+        ? { ...reusable, name: shotName }
+        : await createShot(projectId, shotName, newPrompt || "", selectedSceneId || undefined, effectiveShotType);
+      if (reusable) {
+        await updateShot(projectId, shot.id, {
+          name: shotName, description: newPrompt || "", shot_type: effectiveShotType, assets: shot.assets || [],
+        });
+      }
+      refusedShotRef.current = shot;
       await onRefresh();
 
       if (newShotAssets.length > 0) {
@@ -159,7 +173,7 @@ export function ShotCreatePanel({
       if (userMegapixels !== null) extraParams.megapixels = userMegapixels;
 
       const resp = await generateShotFrame(
-        shot.id, fullPrompt, selectedStoryboardDriver,
+        projectId, shot.id, fullPrompt, selectedStoryboardDriver,
         advNegativePrompt || undefined,
         aspectData.width, aspectData.height,
         advSeed ? parseInt(advSeed) : undefined,
@@ -179,6 +193,7 @@ export function ShotCreatePanel({
         return;
       }
 
+      refusedShotRef.current = null;
       useStudioStore.getState().addActiveFrameJob({
         job_id: resp.job_id,
         model_id: selectedStoryboardDriver,
@@ -210,15 +225,17 @@ export function ShotCreatePanel({
           setShowImageLinker(false);
           setAspectRatio("16:9");
           setCamHorizontal(0); setCamVertical(0); setCamZoom(5); setSelectedPresetId(null);
-          useStudioStore.getState().setSelectedShotId(shot.id);
-          useStudioStore.getState().setActiveInspector("shot");
+          if (isFilmOpen(projectId)) {
+            useStudioStore.getState().setSelectedShotId(shot.id);
+            useStudioStore.getState().setActiveInspector("shot");
+          }
           await onRefresh();
           onClose();
         },
         { intervalMs: 3000, jobId: resp.job_id }
       );
     } catch (err) {
-      poll.setError(err instanceof Error ? err.message : "Failed");
+      poll.setError(generationError(err, "Create & Generate"));
     } finally {
       submissionRef.current = false;
       setSubmitting(false);
@@ -569,7 +586,7 @@ export function ShotCreatePanel({
           )}
         </button>
       </div>
-      {poll.error && <p className="mt-2 text-xs text-studio-danger bg-studio-danger/10 p-2 rounded-lg">{poll.error}</p>}
+      {poll.error && <p role="alert" className="mt-2 text-xs text-studio-danger bg-studio-danger/10 p-2 rounded-lg">{poll.error}</p>}
 
       {/* Shot assets */}
       <div className="mt-3 pt-3 border-t border-studio-border">

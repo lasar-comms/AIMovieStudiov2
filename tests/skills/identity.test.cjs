@@ -88,3 +88,16 @@ test('journal commands refuse unknown fields and change nothing', async (t) => {
   }
   assert.deepEqual(await env.readFile(file), bytes);
 });
+
+test('a look approved for the old project is sent again after the film is linked to another one', async (t) => {
+  const { flowFilm, key, project } = require('./helpers/film.cjs');
+  const film = await flowFilm(t, { journal: { flow: { idea: { description: 'Forest', at: project.created_at, words: 'Yes',
+    lookApproval: { approvalRevision: 0, lookText: 'Blue light.', syncStatus: 'confirmed', legacyInstanceId: 'old' } } } } });
+  const createdAt = '2026-12-30T08:00:00Z';
+  film.fake.projects.set('forest-2', { id: 'forest-2', name: 'Forest', created_at: createdAt });
+  film.write('link-project', { key, revision: (await film.read()).revision, projectId: 'forest-2', createdAt, words: 'This one' });
+  assert.deepEqual((await film.read()).flow.idea.lookApproval,
+    { approvalRevision: 0, lookText: 'Blue light.', syncStatus: 'pending' });
+  await film.ok(['review'], { project_id: 'forest-2' });
+  assert.equal(film.fake.looks.get('forest-2').text, 'Blue light.');
+});

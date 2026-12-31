@@ -6,7 +6,8 @@ const test = require('node:test');
 const { flowFilm, localStudio, remoteStudio } = require('./helpers/film.cjs');
 const { at, filmPlan } = require('./helpers/journals.cjs');
 const { loader } = require('./helpers/models.cjs');
-const { passedRecord } = require('./helpers/setup-records.cjs');
+const { broken, downloadId, downloadsRecord, passedRecord } = require('./helpers/setup-records.cjs');
+const { modelIds, readSources } = require('../../.agents/skills/aimovie-start/scripts/setup-rules.cjs');
 
 const changes = ({ fake }) => fake.requests.filter(({ method }) => !['GET', 'HEAD'].includes(method));
 const chosen = (kind, modelId) => ({ kind, modelId, at, words: 'This one' });
@@ -123,6 +124,45 @@ test('a model whose file is missing waits, with a download for a starter and an 
   const other = await film.fails('model.not_installed', ['job', 'generate_image'], { query: { ...drawing.query, model_id: 'qwen_image' } }, ['--for', 'frame']);
   assert.deepEqual([other.modelId, other.starter], ['qwen_image', null]);
   assert.ok(other.install.files.every(({ name, folder }) => name && folder));
+  assert.deepEqual(changes(film), []);
+});
+
+test('the refusal says where the download of a starter model stands, and leaves its news', async (t) => {
+  const [image, second] = modelIds.map((id, index) => ({ number: index + 1, model: id,
+    name: readSources().models.find((model) => model.id === id).files[0].name }));
+  const running = { endedAt: undefined, startedAt: new Date().toISOString() };
+  const half = { state: 'downloading', receivedBytes: 1024 };
+  const amounts = (receivedBytes) => ({ receivedBytes, totalSize: 2048, remainingBytes: 2048 - receivedBytes });
+  for (const [places, expected] of [
+    [{}, null],
+    [{ current: { ...second, ...running } }, null],
+    [{ current: { ...image, ...running, file: half } }, { state: 'running', downloadId: downloadId(1), ...amounts(1024) }],
+    [{ current: { ...second, ...running }, waiting: image }, { state: 'waiting', downloadId: downloadId(1), ...amounts(0) }],
+    [{ current: { ...image, file: broken(1024) } }, { state: 'stopped', downloadId: downloadId(1), ...amounts(1024) }],
+    [{ givenUp: [{ ...image, file: broken(1024) }] }, { state: 'given_up', downloadId: downloadId(1), ...amounts(1024) }],
+    [{ current: { ...image, used: true }, unreported: [1] }, { state: 'finished', downloadId: downloadId(1), ...amounts(2048) }],
+  ]) {
+    const record = downloadsRecord({ ...places, studioCheck: passedRecord().studioCheck });
+    const film = await flowFilm(t, { record });
+    film.fake.engine.nodes = { UNETLoader: loader({ unet_name: [] }) };
+    const details = await film.fails('model.not_installed', ['job', 'generate_image'], drawing, ['--for', 'frame']);
+    assert.deepEqual(details.download, expected, JSON.stringify(places));
+    assert.deepEqual([details.modelId, details.starter, details.install], ['z_image', 'image', null]);
+    assert.deepEqual(await setupRecord(film), record);
+    assert.deepEqual(changes(film), []);
+  }
+  const other = await flowFilm(t, { record: downloadsRecord({ current: { ...image, ...running }, studioCheck: passedRecord().studioCheck }) });
+  other.fake.engine.nodes = { UNETLoader: loader({ unet_name: [] }) };
+  const details = await other.fails('model.not_installed', ['job', 'generate_image'], { query: { ...drawing.query, model_id: 'qwen_image' } }, ['--for', 'frame']);
+  assert.equal(details.download, null);
+  assert.ok(details.install);
+});
+
+test('a damaged setup record is still named before any work', async (t) => {
+  const film = await flowFilm(t);
+  film.fake.engine.nodes = { UNETLoader: loader({ unet_name: [] }) };
+  await writeFile(path.join(film.fake.progressDir, 'setup.json'), '{');
+  await film.fails('record.damaged', ['job', 'generate_image'], drawing, ['--for', 'frame']);
   assert.deepEqual(changes(film), []);
 });
 

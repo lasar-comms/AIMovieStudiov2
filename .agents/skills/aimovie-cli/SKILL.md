@@ -81,19 +81,33 @@ Say in plain words what is missing and what the director can do now, then repeat
 | `scene.has_references` | The scene does use references. Name and link them |
 | `project.unknown_result` | It is not known whether the project was created. Look at `films` before trying again |
 
+When work waits for a model with `model.not_installed`, `download` says how it stands: say how much is left and offer other work that can be done now. Only the director may choose another model, and a download is no reason to go past an unfinished step.
+
 Codes about models are in [models and configuration](references/api.md#models-and-configuration), and those about unfinished scenes in the [export workflow](references/editor.md#export).
+
+### Media that is not open
+
+An agent uses only the media of the current film, what the director provided, and [what else is open](../aimovie-guide/references/progress.md#the-media-of-this-conversation). A check refuses other media before the action. Never try another way to the same file, such as another tool, a copy, a link, or a script. If you see that the check missed something, the limits still hold.
+
+| Code | Next action |
+| --- | --- |
+| `media.outside_boundary` | Use the film's media, or ask the director for the material. If the director has already named this file or folder in their own words, state it with `media.cjs material` and repeat the action |
+| `media.search_outside` | The same for a search. For the studio's own files, search what Git knows with `git ls-files` |
+| `media.not_found` | Say which film, file, or folder could not be opened and why, from `reason`, and ask for the right one. Do not look for similar files elsewhere |
 
 ## Storyboard frames and clips
 
 - Before creating shots or generating their frames or clips, read [from storyboard to studio](../aimovie-director/references/studio.md). It covers presets whose framing differs from their label, the establishing frame, and `first_frame_path` for a cut to a new angle. Do this for a direct request too.
 - Follow exact settings the user gave. If the request leaves the staging or the breakdown into shots open, use [aimovie-director](../aimovie-director/SKILL.md) first.
 - If the plan step has storyboard notes, build the prompt from them.
+- For a local model, write the prompt, the negative prompt, and every keyframe prompt in English yourself, whatever language the director speaks. Do not ask the director to translate. See [language](../aimovie-director/references/studio.md#language) for names, spoken lines, and signs.
 
 ## Consent and errors
 
 Read the last JSON line on stderr. The exit code tells you whether the command finished (0), failed (1), was refused before the action (2), or has an unknown result (3).
 
 - For `consent.required`, read `details.consent`. If `cost` is `cloud`, the work costs money and sends material to a service. If it is `not_proven_free`, the model runs locally, but the tool cannot prove that it is free. Say which operation, objects, model, and number of generations the director would approve. Name anything that would be removed or replaced. A paid submission may be sent up to three times by the studio after a connection failure and can incur additional charges. Ask once for the named list. Record the answer with `consent` in the journal CLI and retry only after agreement.
+- For `studio.request_failed` with `details.reason` starting with `generation.`, no job started and nothing was spent. Say the reason in the director's language. For `generation.prompt_preparation_failed`, translate the named words into English yourself, or make the other correction the message asks for, and repeat the same command with the same model. If the command had already created a shot, repeat it with the `shot_id` printed on stderr. For `generation.look_source_rejected`, remove `look_source_project_id`: a film uses only its own approved look. Do not switch models to get around a refusal.
 - For `generation.failed`, name the cause if `reason` has one, otherwise say that it is not known. Offer to try again or to choose another model for the film. Changing a main model is a change to the plan.
 - A failed generation, a different model, additional generations, or a different version of material to be replaced needs fresh consent. Keep secrets in local settings or stdin and show only whether keys are set.
 - For `reservation.conflict`, tell the director which work is in progress and since when. When they confirm the session ended, run `review` with the reservation ID and `session_ended: true`. Report the finding and record their decision with `release`. If the job is still running, check it again later.

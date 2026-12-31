@@ -17,7 +17,7 @@ from typing import List, Optional
 import httpx
 
 from .base import (
-    ImageDriver, ImageGenerationRequest, ImageGenerationResponse,
+    HostedPromptDriver, ImageDriver, ImageGenerationRequest, ImageGenerationResponse,
     GenerationStatus, DriverCategory, DriverInfo,
 )
 
@@ -25,7 +25,7 @@ MAX_RETRIES = 3
 RETRY_DELAY = 2.0
 
 
-class ReplicateImageDriver(ImageDriver):
+class ReplicateImageDriver(HostedPromptDriver, ImageDriver):
     """
     Cloud image generation driver via Replicate.
     

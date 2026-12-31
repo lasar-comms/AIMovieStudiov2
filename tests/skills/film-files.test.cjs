@@ -34,7 +34,7 @@ test('a working file is kept with its film, and git sees nothing new', async (t)
   const { files, folder, text, status } = await studio(t);
   const saved = await files('save', note());
   const file = join(folder(key), 'files', 'style.md');
-  assert.deepEqual(saved, { file, place: 'film_folder', askedPlaceTracked: false, usedAtStep: null });
+  assert.deepEqual(saved, { file, place: 'film_folder', askedPlaceTracked: false, usedAtStep: null, remembered: null });
   assert.equal(await text(file), 'Blue nights');
   assert.equal(status(), '');
 });

@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useStudioStore } from "@/lib/store";
 import {
+  generationError,
   type ShotResponse, updateShot, generateShotFrame, checkShotFrameStatus,
   saveImageFromUrl,
 } from "@/lib/api";
@@ -44,6 +45,8 @@ export function ShotDetail({ shot, projectId, allShots, onRefresh, onClose }: Pr
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const poll = useGenerationPolling();
   const submissionRef = useRef(false);
+  // The panel stays open while the director looks at other shots, so feedback names its owner.
+  const [errorShotId, setErrorShotId] = useState(shot.id);
   const panelRef = useRef<HTMLDivElement>(null);
   const [submitting, setSubmitting] = useState(false);
   const busy = submitting || poll.isRunning;
@@ -108,6 +111,8 @@ export function ShotDetail({ shot, projectId, allShots, onRefresh, onClose }: Pr
     if (submissionRef.current || busy || (!prompt.trim() && shot.generation_recipe?.params?.horizontal_angle == null)) return;
     submissionRef.current = true;
     setSubmitting(true);
+    setErrorShotId(shot.id);
+    poll.setError(null);
     const recipeParams = shot.generation_recipe?.params;
     const genWidth = recipeParams?.width ?? 1344;
     const genHeight = recipeParams?.height ?? 768;
@@ -124,7 +129,7 @@ export function ShotDetail({ shot, projectId, allShots, onRefresh, onClose }: Pr
       if (userCfg !== null) extraParams.cfg = userCfg;
       if (userMegapixels !== null) extraParams.megapixels = userMegapixels;
       const resp = await generateShotFrame(
-        shot.id, prompt, selectedStoryboardDriver,
+        projectId, shot.id, prompt, selectedStoryboardDriver,
         negativePrompt || undefined, genWidth, genHeight, shot.generation_recipe?.seed ?? undefined,
         linkedImagePaths.length > 0 ? linkedImagePaths : undefined,
         shot.generation_recipe?.denoise ?? undefined, undefined, undefined,
@@ -161,7 +166,7 @@ export function ShotDetail({ shot, projectId, allShots, onRefresh, onClose }: Pr
         { intervalMs: 3000, jobId: resp.job_id }
       );
     } catch (err) {
-      poll.setError(err instanceof Error ? err.message : "Failed");
+      poll.setError(generationError(err, "Generate Frame"));
     } finally {
       submissionRef.current = false;
       setSubmitting(false);
@@ -402,7 +407,7 @@ export function ShotDetail({ shot, projectId, allShots, onRefresh, onClose }: Pr
                 </span>
               )}
             </button>
-            {poll.error && <p className="mt-2 text-[11px] text-studio-danger bg-studio-danger/10 p-1.5 rounded">{poll.error}</p>}
+            {poll.error && errorShotId === shot.id && <p role="alert" className="mt-2 text-[11px] text-studio-danger bg-studio-danger/10 p-1.5 rounded">{poll.error}</p>}
           </div>
 
           {/* Multi-angle generation */}

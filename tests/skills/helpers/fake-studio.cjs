@@ -65,6 +65,7 @@ async function startFakeStudio({ drivers = {}, comfyConfig = {}, engine: withEng
   const assets = new Map();
   const timelines = new Map();
   const media = new Map();
+  const looks = new Map();
   const jobs = new Map();
   const scripts = [];
   const responses = new Map();
@@ -216,6 +217,26 @@ async function startFakeStudio({ drivers = {}, comfyConfig = {}, engine: withEng
       projects.set(id, project);
       return projectView(project);
     }
+    // Like the studio, only a newer approval of the same film replaces its look.
+    if (operationId.startsWith('bind_approved_look_')) {
+      const id = params.project_id;
+      if (findOrFail(projects, id).created_at) throw Object.assign(new Error('Conflict'), { status: 409 });
+      if (!looks.has(id)) looks.set(id, { instance: randomUUID() });
+      return { legacy_instance_id: looks.get(id).instance };
+    }
+    if (operationId.startsWith('sync_approved_look_')) {
+      const id = params.project_id;
+      const film = findOrFail(projects, id);
+      const saved = looks.get(id) ?? {};
+      const same = (film.created_at ?? null) === (body.project_created_at ?? null)
+        && (saved.instance ?? null) === (body.legacy_instance_id ?? null);
+      const repeat = saved.revision === body.approval_revision && saved.text === body.look_text;
+      if (!same || (!repeat && saved.revision >= body.approval_revision)) {
+        throw Object.assign(new Error('Conflict'), { status: 409 });
+      }
+      looks.set(id, { ...saved, revision: body.approval_revision, text: body.look_text });
+      return { approval_revision: body.approval_revision };
+    }
     if (operationId.startsWith('get_project_')) return projectView(findOrFail(projects, params.project_id));
     if (operationId.startsWith('delete_project_')) {
       const id = params.project_id;
@@ -347,7 +368,7 @@ async function startFakeStudio({ drivers = {}, comfyConfig = {}, engine: withEng
     } catch (error) {
       response.statusCode = error.status ?? 500;
       response.setHeader('Content-Type', 'application/json');
-      response.end(JSON.stringify({ detail: error.message }));
+      response.end(JSON.stringify({ detail: error.message, ...error.fields }));
     }
   });
 
@@ -363,7 +384,8 @@ async function startFakeStudio({ drivers = {}, comfyConfig = {}, engine: withEng
     url, progressDir, requests, projects, scenes, shots, assets, timelines, media, extraction, finishCaptions, engine,
     count: (operationId) => requests.filter((request) => request.operationId === operationId).length,
     restart: () => jobs.clear(),
-    respond: (operationId, responder) => responses.set(operationId, responder),
+    looks,
+    respond: (operationId, responder) => responder ? responses.set(operationId, responder) : responses.delete(operationId),
     scriptJob(states) {
       if (!Array.isArray(states) || states.length === 0) throw new TypeError('Expected at least one job state');
       scripts.push(structuredClone(states));

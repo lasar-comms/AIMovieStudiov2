@@ -8,6 +8,7 @@ const { setTimeout: delay } = require('node:timers/promises');
 
 const modelIds = ['image', 'video'];
 const finalStates = ['succeeded', 'failed', 'stopped', 'unknown'];
+const moving = ['downloading', 'verifying'];
 const offerKinds = ['download', 'test', 'deletion'];
 const text = (value) => typeof value === 'string' && value.trim().length > 0;
 const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -124,9 +125,11 @@ function validateModel(state, model, consents) {
   assert(model === 'video' || (!test.takeId && test.state !== 'awaiting_director'), 'image test fields');
 }
 
-function validateDownload(download, consents) {
-  fields(download, { id: namedId('download'), consentId: namedId('consent'), startedAt: utc,
-    files: Array.isArray }, { endedAt: utc, process: object });
+// A download in any of its places: running or ended, waiting, or given up.
+function validateDownload(download, consents, required, optional = {}) {
+  fields(download, { id: namedId('download'), consentId: namedId('consent'), files: Array.isArray, ...required },
+    { automaticResumes: integer, lastResume: object, ...optional });
+  if (download.lastResume) fields(download.lastResume, { at: utc, receivedBytes: integer }, { words: text });
   const consent = consents.get(download.consentId);
   assert(consent?.kind === 'download', 'download consent');
   if (download.process) fields(download.process, { pid: (pid) => integer(pid) && pid > 0, startedAt: text });
@@ -136,9 +139,26 @@ function validateDownload(download, consents) {
       state: oneOf('waiting', 'downloading', 'verifying', 'interrupted', 'damaged') }, {
       reason: oneOf('connection_lost', 'stopped', 'process_died', 'no_space', 'size_mismatch',
         'checksum_mismatch', 'name_taken', 'source_refused', 'host_not_allowed'),
+      damages: integer,
     });
     assert(file.receivedBytes <= file.size, 'receivedBytes');
     assert(!['interrupted', 'damaged'].includes(file.state) || file.reason, 'download reason');
+  });
+}
+
+function validateDownloads(record, consents) {
+  const { download, waitingDownload: waiting, givenUpDownloads: givenUp = [], unreportedDownloads: unreported = [] } = record;
+  if (download) validateDownload(download, consents, { startedAt: utc }, { endedAt: utc, process: object, stopRequestedAt: utc });
+  if (waiting) validateDownload(waiting, consents, { queuedAt: utc });
+  rows(givenUp, 'given-up downloads', 'consentId', (entry) => validateDownload(entry, consents, { at: utc, words: text }));
+  for (const entry of [...(waiting ? [waiting] : []), ...givenUp]) {
+    assert(entry.files.length > 0 && entry.files.every(({ state }) => !moving.includes(state)), 'files of a download that does not run');
+  }
+  const places = [download, waiting, ...givenUp].filter(Boolean);
+  assert(new Set(places.map(({ consentId }) => consentId)).size === places.length, 'one place for each agreed download');
+  rows(unreported, 'unreported downloads', 'id', (entry) => {
+    fields(entry, { id: namedId('download'), consentId: namedId('consent'), finishedAt: utc });
+    assert(consents.get(entry.consentId)?.kind === 'download', 'unreported consent');
   });
 }
 
@@ -146,7 +166,7 @@ function validateRecord(record) {
   fields(record, { createdAt: utc, updatedAt: utc, models: object }, {
     startedAt: utc, completedAt: utc, launchChoice: object, refusals: Array.isArray,
     engine: object, files: Array.isArray, offers: Array.isArray, consents: Array.isArray,
-    download: object, testProject: object, studioCheck: object, confirmedModels: Array.isArray, leftFiles: Array.isArray,
+    download: object, waitingDownload: object, givenUpDownloads: Array.isArray, unreportedDownloads: Array.isArray, testProject: object, studioCheck: object, confirmedModels: Array.isArray, leftFiles: Array.isArray,
   });
   if (record.launchChoice) fields(record.launchChoice, { at: utc, words: text });
   if (record.engine) {
@@ -177,7 +197,7 @@ function validateRecord(record) {
   for (const model of modelIds) validateModel(record.models[model], model, consents);
   const tests = Object.values(record.models).flatMap((model) => model.test ? [model.test] : []);
   assert(tests.filter((test) => !finalStates.includes(test.state)).length <= 1, 'active tests');
-  if (record.download) validateDownload(record.download, consents);
+  validateDownloads(record, consents);
   if (record.testProject) {
     fields(record.testProject, { name: text, requestedAt: utc }, { id: text, createdAt: text });
     assert(Boolean(record.testProject.id) === Boolean(record.testProject.createdAt), 'test project identity');
@@ -552,7 +572,92 @@ function downloadSpace(items) {
   });
 }
 
-Object.assign(module.exports, { storeOffer, acceptOffer, matchConsent, downloadSelection, downloadSpace });
+Object.assign(module.exports, { changedFields, storeOffer, acceptOffer, matchConsent, downloadSelection, downloadSpace });
+
+const consentOf = (record, { consentId }) => record.consents.find(({ id }) => id === consentId);
+
+const isFinished = (record, download) => !download.files.length && consentOf(record, download).items.every(({ usedAt }) => usedAt);
+
+// Finished files count in full. A damaged file counts as nothing, because it starts again from zero.
+function receivedAmount(record, download, onDisk = ({ receivedBytes }) => receivedBytes) {
+  const partial = download.files.filter(({ state }) => state !== 'damaged')
+    .reduce((total, file) => total + Math.min(file.size, onDisk(file)), 0);
+  return consentOf(record, download).items.reduce((total, item) => total + (item.usedAt ? item.size : 0), partial);
+}
+
+// What happens to the download now: nothing, a resume without a question, or a question to the director.
+function nextMove(record, { running, received, spaceMissing }) {
+  const move = (name, reason = null) => ({ move: name, reason });
+  const { download, waitingDownload: waiting } = record;
+  if (running || (!download && !waiting)) return move('nothing');
+  const finished = !download || isFinished(record, download);
+  if (finished && !waiting) return move('nothing');
+  if (download?.stopRequestedAt) return move('ask', 'stopped_by_director');
+  if (finished) return spaceMissing ? move('ask', 'no_space') : move('resume');
+  if (download.files.some(({ damages }) => damages >= 2)) return move('ask', 'damaged_twice');
+  if (spaceMissing || download.files.some(({ reason }) => reason === 'no_space')) return move('ask', 'no_space');
+  // Only the first resume needs no new data.
+  if (!download.automaticResumes || received > (download.lastResume?.receivedBytes ?? 0)) return move('resume');
+  return move('ask', 'no_new_data');
+}
+
+// Each of the functions below makes one event complete, so that it can be saved in one write.
+function leaveGivenUp(record, consentId) {
+  const rest = (record.givenUpDownloads ?? []).filter((entry) => entry.consentId !== consentId);
+  if (rest.length) record.givenUpDownloads = rest;
+  else delete record.givenUpDownloads;
+}
+
+const counted = ({ automaticResumes, lastResume }) => ({ ...(automaticResumes ? { automaticResumes } : {}), ...(lastResume ? { lastResume } : {}) });
+
+// The waiting download becomes the current one and keeps its ID.
+function takeWaiting(record, at, process) {
+  const { id, consentId, files, ...own } = record.waitingDownload;
+  record.download = { id, consentId, startedAt: at, files, ...counted(own), ...(process ? { process } : {}) };
+  delete record.waitingDownload;
+  return id;
+}
+
+// Every file is verified. Gives the ID of the download that goes on in the same process, or null.
+function finishDownload(record, at) {
+  const { download } = record;
+  (record.unreportedDownloads ??= []).push({ id: download.id, consentId: download.consentId, finishedAt: at });
+  if (record.waitingDownload && !download.stopRequestedAt) return takeWaiting(record, at, download.process);
+  download.endedAt = at;
+  return null;
+}
+
+// Continues an agreed download under a new ID. Without the director's words it counts as an automatic resume.
+function resumeDownload(record, prior, { files, received, words, at }) {
+  const automaticResumes = (prior.automaticResumes ?? 0) + (words ? 0 : 1);
+  leaveGivenUp(record, prior.consentId);
+  record.download = { id: 'download-' + randomUUID(), consentId: prior.consentId, startedAt: at, files,
+    ...counted({ automaticResumes, lastResume: { at, receivedBytes: received, ...(words ? { words } : {}) } }) };
+  return record.download.id;
+}
+
+// With the director's words this takes back a download that was given up.
+function queueDownload(record, { consentId, files, words, received }, at) {
+  const prior = record.givenUpDownloads?.find((entry) => entry.consentId === consentId);
+  leaveGivenUp(record, consentId);
+  record.waitingDownload = { id: 'download-' + randomUUID(), consentId, queuedAt: at, files,
+    ...counted({ automaticResumes: prior?.automaticResumes, lastResume: words && { at, receivedBytes: received, words } }) };
+  return record.waitingDownload.id;
+}
+
+// The partial files stay listed, because setup may only reuse or replace what it has listed.
+function giveUpDownload(record, id, words, at) {
+  const isWaiting = record.waitingDownload?.id === id;
+  const { consentId, files, ...own } = isWaiting ? record.waitingDownload : record.download;
+  for (const file of files) if (moving.includes(file.state)) Object.assign(file, { state: 'interrupted', reason: 'process_died' });
+  (record.givenUpDownloads ??= []).push({ id, consentId, files, at, words, ...counted(own) });
+  if (isWaiting) delete record.waitingDownload;
+  else if (record.waitingDownload) takeWaiting(record, at);
+  else delete record.download;
+}
+
+Object.assign(module.exports, { finishDownload, giveUpDownload, isFinished, nextMove, queueDownload, receivedAmount, resumeDownload,
+  takeWaiting });
 
 function checkState(record) {
   const { passedAt, skip } = record?.studioCheck ?? {};

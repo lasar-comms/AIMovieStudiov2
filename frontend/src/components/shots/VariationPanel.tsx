@@ -3,6 +3,7 @@
 import { useState, useRef } from "react";
 import { useStudioStore } from "@/lib/store";
 import {
+  generationError,
   type ShotResponse, updateShot,
   generateShotVariation, checkShotFrameStatus as checkVariationStatus,
 } from "@/lib/api";
@@ -35,19 +36,23 @@ export function VariationPanel({ shot, projectId, onRefresh }: VariationPanelPro
   const [variationName, setVariationName] = useState("");
   const poll = useGenerationPolling();
   const submissionRef = useRef(false);
+  // The panel stays open while the director looks at other shots, so feedback names its owner.
+  const [errorShotId, setErrorShotId] = useState(shot.id);
   const [submitting, setSubmitting] = useState(false);
   const busy = submitting || poll.isRunning;
 
-  const handleGenerate = async (presetPrompt?: string, presetShotType?: string) => {
-    const p = presetPrompt || variationPrompt;
+  const handleGenerate = async (preset?: (typeof VARIATION_PRESETS)[number]) => {
+    const p = preset?.prompt || variationPrompt;
     if (submissionRef.current || busy || !p.trim() || !shot.frame_image_path) return;
     submissionRef.current = true;
     setSubmitting(true);
+    setErrorShotId(shot.id);
+    poll.setError(null);
     const name = variationName.trim() || `${shot.name} - Variation`;
 
     try {
       const resp = await generateShotVariation(
-        projectId, shot.id, name, p, presetShotType || "medium", selectedStoryboardDriver,
+        projectId, shot.id, name, p, preset?.shot_type || "medium", selectedStoryboardDriver,
       );
 
       if (resp.generation.status === "failed") {
@@ -77,7 +82,7 @@ export function VariationPanel({ shot, projectId, onRefresh }: VariationPanelPro
         { intervalMs: 2000, jobId }
       );
     } catch (err) {
-      poll.setError(err instanceof Error ? err.message : "Failed");
+      poll.setError(generationError(err, preset?.label ?? "Generate Variation"));
     } finally {
       submissionRef.current = false;
       setSubmitting(false);
@@ -105,7 +110,7 @@ export function VariationPanel({ shot, projectId, onRefresh }: VariationPanelPro
             {VARIATION_PRESETS.map((preset) => (
               <button
                 key={preset.id}
-                onClick={() => handleGenerate(preset.prompt, preset.shot_type)}
+                onClick={() => handleGenerate(preset)}
                 disabled={busy}
                 className="flex items-center gap-1 px-2 py-1 text-[11px] rounded-lg border border-studio-border hover:border-studio-accent/40 hover:bg-studio-accent/5 text-studio-muted hover:text-studio-text transition-all disabled:opacity-40"
               >
@@ -139,7 +144,7 @@ export function VariationPanel({ shot, projectId, onRefresh }: VariationPanelPro
               {busy ? (poll.status || "Generating…") : "Generate Variation"}
             </button>
           </div>
-          {poll.error && <p className="text-[11px] text-studio-danger bg-studio-danger/10 p-1.5 rounded">{poll.error}</p>}
+          {poll.error && errorShotId === shot.id && <p role="alert" className="text-[11px] text-studio-danger bg-studio-danger/10 p-1.5 rounded">{poll.error}</p>}
         </div>
       )}
 

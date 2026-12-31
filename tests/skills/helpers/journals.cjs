@@ -67,6 +67,9 @@ function previousJournals() {
   };
 }
 
+// Files that a film saved outside its folder at the director's request.
+const savedElsewhere = (...files) => files.map((file) => ({ path: file, at }));
+
 function projectKey(id) {
   return 'project-' + createHash('sha256').update(id).digest('hex');
 }
@@ -156,5 +159,5 @@ function planStep(id, dependsOn = [], overrides = {}) {
 
 module.exports = {
   at, filmPlan, fixtureSequence, flowJournal, journalFilm, journalWorkspace, legacyJournal, planReferenceId, planSceneId,
-  planStep, previousJournals, projectKey,
+  planStep, previousJournals, projectKey, savedElsewhere,
 };

@@ -22,4 +22,5 @@ Reply in the user's language, defaulting to Ukrainian. Users of these skills are
 - `.claude/skills/<name>` is a symbolic link to that folder, for Claude Code. Do not replace it with a copy.
 - For a new skill, add its folder, its link (`ln -s ../../.agents/skills/<name> .claude/skills/<name>`), and a row in the table above.
 - `.agents/hooks/studio-gateway.cjs` is the shared hook that stops changes sent to the studio past its gateway. `.claude/settings.json` and `.codex/hooks.json` only run it. Codex users must trust the project and review the hook with `/hooks`.
+- `.agents/hooks/media-boundary.cjs` is the shared hook that keeps an agent to the media of the current film, the material the director named, and the studio's own files. It also notes what `aimovie-guide/scripts/media.cjs` states. The same two files run it, and Codex users review it with `/hooks` too. Both hooks read shell commands with `command-line.cjs`.
 - Keep instructions independent of any one AI tool. Give links relative to the file that contains them.

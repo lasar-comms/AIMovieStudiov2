@@ -57,7 +57,7 @@ function fileFacts(file) {
 async function status(directory = rules.progressDirectory()) {
   const record = rules.readRecord(directory);
   const life = await downloadLife(record?.download, actualProcessIdentity);
-  return { ...rules.checkState(record), download: downloadView(record, life).state };
+  return { ...rules.checkState(record), download: downloadState(record, life) };
 }
 
 async function skipCheck(input, directory = rules.progressDirectory()) {
@@ -178,7 +178,7 @@ async function inspectFiles(model, { directory, record, sources, studio, observe
       }).filter((info) => info.size !== undefined);
       const disk = copies.length === 1 ? copies[0] : null;
       const checked = record?.files.find((file) => file.name === name);
-      const partial = record?.download?.files.some((file) => file.name === name
+      const partial = record && listedFiles(record).some((file) => file.name === name
         && fileFacts(file.partialPath)?.size !== undefined);
       const names = listed.get(entry?.folder);
       const seen = names ? names.includes(name) : undefined;
@@ -365,6 +365,11 @@ function volumeAt(folder) {
   return volumes[0] ?? { path: folder, free: null };
 }
 
+function modelItems(context, model) {
+  return context.modelFacts.get(model).files.map(({ entry, directories }) => ({ name: entry.name, size: entry.size, source: entry.source?.url,
+    destination: directories.length ? path.join(directories[0], entry.name) : null }));
+}
+
 function downloadPlan(context, chosen) {
   const files = Object.fromEntries([...context.modelFacts].filter(([id]) => !chosen || id === chosen)
     .map(([model, facts]) => [model, facts.files.map(({ entry, report, directories }) => ({
@@ -377,9 +382,18 @@ function downloadPlan(context, chosen) {
   return rules.downloadSelection(files);
 }
 
+const places = ({ download, waitingDownload, givenUpDownloads = [] }) => [download, waitingDownload, ...givenUpDownloads].filter(Boolean);
+const listedFiles = (record) => places(record).flatMap(({ files }) => files);
+
 function partialFor(record, item) {
-  return record.download?.files.find((file) => file.name === item.name && file.source === item.source
+  return listedFiles(record).find((file) => file.name === item.name && file.source === item.source
     && file.size === item.size && path.dirname(file.partialPath) === path.dirname(item.destination));
+}
+
+// The amount that the disk really holds. An unreadable file leaves the amount that was saved.
+function onDisk(file) {
+  const facts = fileFacts(file.partialPath);
+  return facts ? facts.size ?? 0 : file.receivedBytes;
 }
 
 async function plannedSpace(record, items, storage) {
@@ -388,15 +402,36 @@ async function plannedSpace(record, items, storage) {
       'The model folder could not be found.', { file: item.name }, 2);
     const volume = await storage(path.dirname(item.destination));
     const partial = partialFor(record, item);
-    const received = partial && partial.state !== 'damaged' ? fileFacts(partial.partialPath)?.size : 0;
-    return { ...item, free: volume.free, volume: volume.path, received: received ?? 0 };
+    return { ...item, free: volume.free, volume: volume.path, received: partial && partial.state !== 'damaged' ? onDisk(partial) : 0 };
   })));
+}
+
+// The agreed files that a download still has to fetch.
+function unfinishedItems(record, download) {
+  if (!download) return [];
+  const { items } = consentOf(record, download);
+  return download.files.map(({ name }) => items.find((item) => item.name === name)).filter(Boolean);
+}
+
+// The files of a plan together with what the current and the waiting download still need, so that all of them fit.
+function withOtherDownloads(record, items) {
+  const others = [record.download, record.waitingDownload].flatMap((download) => unfinishedItems(record, download));
+  return [...items, ...others.filter((other) => !items.some(({ destination }) => destination === other.destination))];
 }
 
 function installedItem(context, agreed) {
   return [...context.modelFacts.values()].some(({ files }) => files.some(({ entry, disk, report }) =>
     report.state === 'installed' && entry.name === agreed.name && entry.size === agreed.size
     && entry.source?.url === agreed.source && disk?.path === agreed.destination));
+}
+
+// The place of a download that is agreed for exactly these files of a model.
+function agreedPlace(record, files) {
+  return places(record).find((download) => {
+    if (download === record.download && rules.isFinished(record, download)) return false;
+    const { items } = consentOf(record, download);
+    return files.length > 0 && files.every((file) => items.some((item) => !rules.changedFields(item, file).length));
+  });
 }
 
 function saveConsent(input, directory = rules.progressDirectory()) {
@@ -413,14 +448,19 @@ async function downloadList(chosen, options = {}) {
   requireLocal(context);
   const record = rules.readRecord(context.directory);
   const { items, withheld } = downloadPlan(context, chosen);
-  const volumes = await plannedSpace(record ?? {}, items, options.storage ?? volumeAt);
+  const volumes = await plannedSpace(record ?? {}, record ? withOtherDownloads(record, items) : items, options.storage ?? volumeAt);
+  // Files in place that ComfyUI does not see yet still belong to their agreement.
+  const files = items.length ? items : modelItems(context, chosen);
   return rules.updateRecord((latest) => {
     const { consent } = rules.matchConsent(latest, items,
       { satisfied: (item) => installedItem(context, item) });
+    const place = agreedPlace(latest, files);
+    const covered = Boolean(consent || place);
     const enough = volumes.every(({ missing }) => missing === 0);
-    const offer = rules.storeOffer(latest, consent || !enough ? [] : items, new Date().toISOString());
+    const offer = rules.storeOffer(latest, covered || !enough ? [] : items, new Date().toISOString());
     return { offerId: offer?.id ?? null, fit: context.modelFacts.get(chosen).verdict, items, withheld, volumes,
-      totalSize: items.reduce((total, item) => total + item.size, 0), consentCovers: Boolean(consent) };
+      totalSize: items.reduce((total, item) => total + item.size, 0), consentCovers: covered,
+      givenUpDownloadId: latest.givenUpDownloads?.includes(place) ? place.id : null };
   }, context.directory);
 }
 
@@ -437,30 +477,105 @@ async function downloadLife(download, identity) {
   return Date.now() - Date.parse(download.startedAt) < 10_000 ? 'starting' : 'ended';
 }
 
-function downloadView(record, life) {
-  const download = record?.download;
-  if (!download) return { state: 'none', files: [], completed: [], receivedBytes: 0, totalSize: 0 };
-  const consent = record.consents.find(({ id }) => id === download.consentId);
-  const completed = record.files.filter((file) => consent.items.some((item) =>
-    item.usedAt && item.name === file.name && item.destination === file.path))
-    .map(({ name, size, checksum }) => ({ name, size, checksum }));
-  const files = download.files.map(({ name, size, state, reason, receivedBytes }) => {
+const consentOf = (record, { consentId }) => record.consents.find(({ id }) => id === consentId);
+
+function downloadState(record, life) {
+  if (!record?.download) return 'none';
+  if (life !== 'ended') return 'running';
+  return rules.isFinished(record, record.download) ? 'finished' : 'stopped';
+}
+
+// Tells the starter models of an agreement. Without a readable source list nobody knows them.
+function modelNames({ sources = rules.readSources }) {
+  try {
+    const { models } = typeof sources === 'function' ? sources() : sources;
+    return ({ items }) => models.filter(({ files }) => files.some(({ name }) => items.some((item) => item.name === name))).map(({ id }) => id);
+  } catch {
+    return () => null;
+  }
+}
+
+function amounts(record, download) {
+  const totalSize = consentOf(record, download).items.reduce((total, { size }) => total + size, 0);
+  const receivedBytes = rules.receivedAmount(record, download);
+  return { receivedBytes, totalSize, remainingBytes: totalSize - receivedBytes };
+}
+
+const completedFiles = (record, { items }) => record.files.filter((file) => items.some((item) =>
+  item.usedAt && item.name === file.name && item.destination === file.path)).map(({ name, size, checksum }) => ({ name, size, checksum }));
+
+async function nextMove(record, life, { storage = volumeAt } = {}) {
+  const running = life !== 'ended';
+  const { download, waitingDownload } = record;
+  const open = download && !rules.isFinished(record, download) ? download : waitingDownload;
+  const volumes = running || !open ? [] : await plannedSpace(record, unfinishedItems(record, open), storage);
+  const spaceMissing = volumes.some(({ missing }) => missing > 0);
+  const next = rules.nextMove(record, { running, spaceMissing, received: download ? rules.receivedAmount(record, download, onDisk) : 0 });
+  return { next, volumes };
+}
+
+// The state of the downloads. "finished" holds the news that this look takes out of the record.
+async function downloadView(record, life, options = {}, finished = []) {
+  const state = downloadState(record, life);
+  const models = modelNames(options);
+  if (!record) {
+    return { state, files: [], completed: [], models: [], receivedBytes: 0, totalSize: 0, remainingBytes: 0,
+      next: { move: 'nothing', reason: null }, news: [], waiting: null, givenUp: [] };
+  }
+  const { download, waitingDownload: waiting, givenUpDownloads: givenUp = [] } = record;
+  const describe = (one) => ({ downloadId: one.id, models: models(consentOf(record, one)) });
+  const news = finished.map((entry) => ({ kind: 'finished', ...describe(entry), files: completedFiles(record, consentOf(record, entry)) }));
+  if (state === 'stopped') news.push({ kind: 'stopped', ...describe(download) });
+  const files = (download?.files ?? []).map(({ name, size, state, reason, receivedBytes }) => {
     const died = life === 'ended' && !download.endedAt && !['damaged', 'interrupted'].includes(state);
     return { name, size, state: died ? 'interrupted' : state, receivedBytes,
       ...(died ? { reason: 'process_died' } : reason ? { reason } : {}) };
   });
-  const state = life !== 'ended' ? 'running'
-    : download.endedAt && !files.length && !consent.items.some((item) => !item.usedAt) ? 'finished' : 'stopped';
-  return { state, downloadId: download.id,
-    receivedBytes: files.reduce((total, file) => total + file.receivedBytes, 0)
-      + completed.reduce((total, file) => total + file.size, 0),
-    totalSize: consent.items.reduce((total, file) => total + file.size, 0),
-    files, completed };
+  return { state, ...(download ? { ...describe(download), ...amounts(record, download) }
+    : { models: [], receivedBytes: 0, totalSize: 0, remainingBytes: 0 }),
+  files, completed: download ? completedFiles(record, consentOf(record, download)) : [],
+  next: (await nextMove(record, life, options)).next, news,
+  waiting: waiting ? { ...describe(waiting), totalSize: amounts(record, waiting).totalSize } : null,
+  givenUp: givenUp.map((entry) => {
+    const { receivedBytes, totalSize } = amounts(record, entry);
+    return { ...describe(entry), receivedBytes, totalSize };
+  }) };
 }
 
-async function downloadStatus({ directory = rules.progressDirectory(), processIdentity = actualProcessIdentity } = {}) {
-  const record = rules.readRecord(directory);
-  return downloadView(record, await downloadLife(record?.download, processIdentity));
+async function lookAtDownload(options = {}, record = rules.readRecord(options.directory), finished = []) {
+  return downloadView(record, await downloadLife(record?.download, options.processIdentity ?? actualProcessIdentity), options, finished);
+}
+
+// Only this look takes the finished downloads out of the record, so that each is told once.
+async function downloadStatus(options = {}) {
+  const record = rules.readRecord(options.directory);
+  if (!record?.unreportedDownloads?.length) return lookAtDownload(options, record);
+  const taken = await rules.updateRecord((latest) => {
+    const finished = latest.unreportedDownloads ?? [];
+    delete latest.unreportedDownloads;
+    return { finished, record: structuredClone(latest) };
+  }, options.directory);
+  return lookAtDownload(options, taken.record, taken.finished);
+}
+
+// Where the download of a starter model stands. It only reads, so the news stays for the look at the download.
+async function modelDownload(model, options = {}) {
+  const record = rules.readRecord(options.directory);
+  if (!record) return null;
+  const models = modelNames(options);
+  const isFor = (consent) => models(consent)?.includes(model);
+  const describe = (state, download) => ({ state, downloadId: download.id, ...amounts(record, download) });
+  const place = places(record).find((download) => isFor(consentOf(record, download)));
+  if (place) {
+    if (place === record.waitingDownload) return describe('waiting', place);
+    if (place !== record.download) return describe('given_up', place);
+    return describe(downloadState(record, await downloadLife(place, options.processIdentity ?? actualProcessIdentity)), place);
+  }
+  // A second download has taken the place of the finished one.
+  const consent = record.consents.findLast((entry) => entry.kind === 'download' && isFor(entry) && entry.items.every(({ usedAt }) => usedAt));
+  if (!consent) return null;
+  const told = record.unreportedDownloads?.find(({ consentId }) => consentId === consent.id);
+  return describe('finished', { id: told?.id ?? null, consentId: consent.id, files: [] });
 }
 
 function spawnDownload(id, directory) {
@@ -484,14 +599,15 @@ function spawnDownload(id, directory) {
   }
 }
 
-function chooseDownload(context, record) {
+// Picks the files that one of the given agreements covers as they are now.
+function chooseDownload(context, record, consents = record.consents) {
   // Each model is agreed on its own. An agreement of the older setup may cover both.
   const full = downloadPlan(context);
   const plans = [...rules.modelIds.map((model) => downloadPlan(context, model)), full];
   let reasons = { reason: 'none_recorded' };
   for (const plan of plans) {
     if (!plan.items.length) continue;
-    const matched = rules.matchConsent(record, plan.items, { satisfied: (item) => installedItem(context, item) });
+    const matched = rules.matchConsent({ consents }, plan.items, { satisfied: (item) => installedItem(context, item) });
     if (matched.consent) return { ...plan, consent: matched.consent };
     const closer = matched.reason === 'changed' && reasons.reason === 'changed'
       && matched.changes.length < reasons.changes.length;
@@ -509,49 +625,127 @@ function chooseDownload(context, record) {
     { reasons: [reasons.reason], ...(reasons.changes ? { changes: reasons.changes } : {}) }, 2);
 }
 
-async function downloadStart(options = {}) {
-  const directory = options.directory ?? rules.progressDirectory();
-  const identity = options.processIdentity ?? actualProcessIdentity;
-  const old = rules.readRecord(directory);
-  const life = await downloadLife(old?.download, identity);
-  if (life !== 'ended') return downloadView(old, life);
+const notEnoughSpace = (volumes) => new rules.SetupError('download.not_enough_space',
+  'There is not enough verified free space.', { volumes }, 2);
+
+const askDirector = ({ id }, reason, volumes) => new rules.SetupError('download.ask_director',
+  'The director decides whether this download goes on.', { downloadId: id, reason, ...(reason === 'no_space' ? { volumes } : {}) }, 2);
+
+// Agreements that no download has taken up yet.
+function openConsents(record) {
+  const taken = new Set(places(record).map(({ consentId }) => consentId));
+  return record.consents.filter(({ kind, id, items }) => kind === 'download' && !taken.has(id) && items.some(({ usedAt }) => !usedAt));
+}
+
+const missingItems = (context, { items }) => items.filter((item) => !item.usedAt && !installedItem(context, item));
+
+function markInstalled(record, consentId, context, at) {
+  for (const item of consentOf(record, { consentId }).items) if (!item.usedAt && installedItem(context, item)) item.usedAt = at;
+}
+
+const fileRows = (record, items) => items.map((item) => partialFor(record, item) ?? {
+  name: item.name, size: item.size, source: item.source, state: 'waiting', receivedBytes: 0,
+  partialPath: item.destination + '.aimovie-' + randomUUID() + '.part',
+});
+
+// Saves a decision only if the downloads are still what it was based on. Otherwise gives null.
+function saveDecision(old, directory, change) {
+  const key = (record) => JSON.stringify([record?.download, record?.waitingDownload, ...(record?.givenUpDownloads ?? [])]
+    .map((one) => one && [one.id, one.endedAt, one.process?.pid, one.stopRequestedAt]));
+  return rules.updateRecord((record) => key(record) === key(old) ? { id: change(record, new Date().toISOString()) ?? null } : null, directory);
+}
+
+function resumeDownload(record, download, plan, context, words, at) {
+  markInstalled(record, download.consentId, context, at);
+  const files = fileRows(record, plan.items);
+  return rules.resumeDownload(record, download, { files, words, at, received: rules.receivedAmount(record, { ...download, files }, onDisk) });
+}
+
+// Decides and saves what a start does. Gives the ID of the download whose process must begin, if there is one.
+async function decideStart(old, directory, options) {
+  const life = await downloadLife(old?.download, options.processIdentity ?? actualProcessIdentity);
+  const running = life !== 'ended';
+  const waiting = old?.waitingDownload;
+  const current = old?.download && !rules.isFinished(old, old.download) ? old.download : null;
+  const stopped = Boolean(current) && !running;
+  const open = old && (!waiting || stopped) ? openConsents(old) : [];
+  if (running && !open.length) return { id: null };
+  const { next, volumes } = old ? await nextMove(old, life, options) : { next: { move: 'nothing' } };
+  const question = next.move === 'ask' ? askDirector(current ?? waiting, next.reason, volumes) : null;
+  if (question && !open.length) throw question;
+  if (!running && !current && waiting) return saveDecision(old, directory, rules.takeWaiting);
+
   const context = await (options.inspect ?? collectCheck)(undefined, options);
   requireLocal(context);
   if (!old?.consents.length) throw new rules.SetupError('consent.required', 'No download has been agreed.',
     { reasons: ['none_recorded'] }, 2);
-  const plan = chooseDownload(context, old);
-  const volumes = await plannedSpace(old, plan.items, options.storage ?? volumeAt);
-  if (volumes.some(({ missing }) => missing !== 0)) throw new rules.SetupError('download.not_enough_space',
-    'There is not enough verified free space.', { volumes }, 2);
-  const created = await rules.updateRecord((record) => {
-    if (record.download?.id !== old.download?.id || record.download?.endedAt !== old.download?.endedAt
-      || record.download?.process?.pid !== old.download?.process?.pid) return null;
-    const current = chooseDownload(context, record);
-    if (current.consent.id !== plan.consent.id) throw new rules.SetupError('consent.required', 'The offer changed.', {}, 2);
-    const now = new Date().toISOString();
-    for (const item of current.consent.items) {
-      if (!item.usedAt && installedItem(context, item)) item.usedAt = now;
-    }
-    const files = current.items.map((item) => partialFor(record, item) ?? {
-      name: item.name, size: item.size, source: item.source, state: 'waiting', receivedBytes: 0,
-      partialPath: item.destination + '.aimovie-' + randomUUID() + '.part',
+  if (stopped && !question && !missingItems(context, consentOf(old, current)).length) {
+    const saved = await saveDecision(old, directory, (record, at) => {
+      markInstalled(record, current.consentId, context, at);
+      record.download.files = [];
+      return rules.finishDownload(record, at);
     });
-    record.download = { id: 'download-' + randomUUID(), consentId: current.consent.id, startedAt: now, files };
-    return record.download.id;
-  }, directory);
-  if (!created) return downloadStatus(options);
+    return saved?.id ? saved : null;
+  }
 
+  let problem = question;
+  const plan = (consents) => {
+    try {
+      return chooseDownload(context, old, consents);
+    } catch (error) {
+      problem ??= error;
+      return null;
+    }
+  };
+  const resumed = stopped && !question ? plan([consentOf(old, current)]) : null;
+  const added = open.length || !current ? plan(open) : null;
+  // A new agreement for the same files takes the place of one that can no longer be used.
+  const replaces = stopped && !resumed && added?.items.some(({ name }) => current.files.some((file) => file.name === name));
+  const starts = added && !running && (!current || replaces) ? added : null;
+  let queued = added && !starts && !waiting ? added : null;
+  if (!resumed && !starts && !queued) {
+    if (running) return { id: null };
+    throw problem;
+  }
+  const space = (items) => plannedSpace(old, items, options.storage ?? volumeAt);
+  const fits = (list) => list.every(({ missing }) => missing === 0);
+  const own = resumed ?? starts;
+  const ownSpace = own ? await space(own.items) : [];
+  if (!fits(ownSpace)) throw notEnoughSpace(ownSpace);
+  if (queued) {
+    const together = await space(withOtherDownloads(old, queued.items));
+    if (!fits(together)) {
+      if (!resumed) throw notEnoughSpace(together);
+      queued = null;
+    }
+  }
+  return saveDecision(old, directory, (record, at) => {
+    if (queued) {
+      markInstalled(record, queued.consent.id, context, at);
+      rules.queueDownload(record, { consentId: queued.consent.id, files: fileRows(record, queued.items) }, at);
+    }
+    if (resumed) return resumeDownload(record, record.download, resumed, context, undefined, at);
+    if (!starts) return null;
+    markInstalled(record, starts.consent.id, context, at);
+    record.download = { id: 'download-' + randomUUID(), consentId: starts.consent.id, startedAt: at, files: fileRows(record, starts.items) };
+    return record.download.id;
+  });
+}
+
+// Starts the process of a saved download and waits only until it has reported itself, not for the transfer.
+async function launchDownload(id, directory, options) {
+  const identity = options.processIdentity ?? actualProcessIdentity;
   let log;
   try {
-    const launched = (options.launch ?? spawnDownload)(created, directory);
+    const launched = (options.launch ?? spawnDownload)(id, directory);
     log = launched.log;
     let failed = false;
     launched.failure.then((error) => { failed = Boolean(error); });
     const deadline = Date.now() + 10_000;
     while (!failed && Date.now() < deadline) {
       const record = rules.readRecord(directory);
-      if (record.download?.id !== created || record.download.endedAt || record.download.process) {
-        return downloadView(record, await downloadLife(record.download, identity));
+      if (record.download?.id !== id || record.download.endedAt || record.download.process) {
+        return downloadView(record, await downloadLife(record.download, identity), options);
       }
       await delay(40);
     }
@@ -559,42 +753,139 @@ async function downloadStart(options = {}) {
     // Persist the failed start below so the next attempt can reuse the same consent.
   }
   await rules.updateRecord((record) => {
-    if (record.download?.id === created && !record.download.process && !record.download.endedAt) {
+    if (record.download?.id === id && !record.download.process && !record.download.endedAt) {
       record.download.endedAt = new Date().toISOString();
     }
   }, directory);
   throw new rules.SetupError('download.start_failed', 'The download process did not report its start.', { log });
 }
 
+// Decides again when another command or the download itself changed the record meanwhile.
+async function decideAndLaunch(decide, options) {
+  const directory = options.directory ?? rules.progressDirectory();
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const saved = await decide(rules.readRecord(directory), directory, options);
+    if (saved?.id) return launchDownload(saved.id, directory, options);
+    if (saved) break;
+  }
+  return lookAtDownload(options);
+}
+
+const downloadStart = (options = {}) => decideAndLaunch(decideStart, options);
+
+function readDecision(input) {
+  if (!rules.object(input) || Object.keys(input).length !== 2 || !rules.text(input.words)
+    || !/^download-[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(input.downloadId ?? '')) {
+    throw inputError('Expected downloadId and the director’s words.');
+  }
+  return input;
+}
+
+const downloadChanged = () => new rules.SetupError('download.changed', 'This download is no longer open.', {}, 2);
+
+const waitsFor = ({ id }) => new rules.SetupError('download.waits_for_current',
+  'Another download comes first.', { downloadId: id }, 2);
+
+async function requireSpace(record, items, options) {
+  const volumes = await plannedSpace(record, items, options.storage ?? volumeAt);
+  if (volumes.some(({ missing }) => missing !== 0)) throw notEnoughSpace(volumes);
+}
+
+// The director agreed to go on with the named download. This covers one resume and lifts an earlier stop.
+async function downloadResume(input, options = {}) {
+  const { downloadId, words } = readDecision(input);
+  return decideAndLaunch(async (old, directory) => {
+    const running = await downloadLife(old?.download, options.processIdentity ?? actualProcessIdentity) !== 'ended';
+    const current = old?.download && !rules.isFinished(old, old.download) ? old.download : null;
+    const named = old && places(old).find(({ id }) => id === downloadId);
+    if (!named || (named === old.download && !running && !current)) throw downloadChanged();
+    if (named === old.download && running) return { id: null };
+    if (named === old.waitingDownload) {
+      if (current || running) throw waitsFor(old.download);
+      await requireSpace(old, unfinishedItems(old, named), options);
+      return saveDecision(old, directory, (record, at) => {
+        const received = rules.receivedAmount(record, record.waitingDownload, onDisk);
+        record.waitingDownload.lastResume = { at, receivedBytes: received, words };
+        return rules.takeWaiting(record, at);
+      });
+    }
+    // A given-up download joins the queue behind an unfinished one, and the queue holds one.
+    const queued = named !== current && Boolean(current || running);
+    if (queued && old.waitingDownload) throw waitsFor(old.download);
+    const context = await (options.inspect ?? collectCheck)(undefined, options);
+    requireLocal(context);
+    const plan = chooseDownload(context, old, [consentOf(old, named)]);
+    await requireSpace(old, queued ? withOtherDownloads(old, plan.items) : plan.items, options);
+    return saveDecision(old, directory, (record, at) => {
+      const prior = places(record).find(({ id }) => id === downloadId);
+      if (!queued) return resumeDownload(record, prior, plan, context, words, at);
+      markInstalled(record, prior.consentId, context, at);
+      const files = fileRows(record, plan.items);
+      const received = rules.receivedAmount(record, { ...prior, files }, onDisk);
+      rules.queueDownload(record, { consentId: prior.consentId, files, words, received }, at);
+      return null;
+    });
+  }, options);
+}
+
+// The director does not want the named download for now. Nothing is deleted, and the waiting one may begin.
+async function downloadGiveUp(input, options = {}) {
+  const { downloadId, words } = readDecision(input);
+  return decideAndLaunch(async (old, directory) => {
+    if (old?.givenUpDownloads?.some(({ id }) => id === downloadId)) return { id: null };
+    const isCurrent = old?.download?.id === downloadId;
+    if (isCurrent && await downloadLife(old.download, options.processIdentity ?? actualProcessIdentity) !== 'ended') {
+      throw new rules.SetupError('download.still_running', 'This download is running.', { downloadId }, 2);
+    }
+    if (isCurrent ? rules.isFinished(old, old.download) : old?.waitingDownload?.id !== downloadId) throw downloadChanged();
+    return saveDecision(old, directory, (record, at) => {
+      rules.giveUpDownload(record, downloadId, words, at);
+      return isCurrent ? record.download?.id : null;
+    });
+  }, options);
+}
+
+// Saves the director's request first, so that the download is not resumed without a question, however its process ends.
+async function requestStop(old, starting, directory) {
+  return rules.updateRecord((record) => {
+    const { download } = record;
+    if (download?.id !== old.id || download.endedAt !== old.endedAt || download.process?.pid !== old.process?.pid) return false;
+    const at = new Date().toISOString();
+    download.stopRequestedAt ??= at;
+    if (starting) {
+      download.endedAt = at;
+      for (const file of download.files) Object.assign(file, { state: 'interrupted', reason: 'stopped' });
+    }
+    return true;
+  }, directory);
+}
+
 async function downloadStop(options = {}) {
   const directory = options.directory ?? rules.progressDirectory();
   const identity = options.processIdentity ?? actualProcessIdentity;
-  const record = rules.readRecord(directory);
-  const download = record?.download;
-  const life = await downloadLife(download, identity);
-  if (life === 'ended') return downloadView(record, life);
-  if (life === 'starting') {
-    await rules.updateRecord((latest) => {
-      if (latest.download?.id === download.id && !latest.download.process && !latest.download.endedAt) {
-        latest.download.endedAt = new Date().toISOString();
-        for (const file of latest.download.files) Object.assign(file, { state: 'interrupted', reason: 'stopped' });
-      }
-    }, directory);
+  let download;
+  let life;
+  for (let saved = false; !saved;) {
+    const record = rules.readRecord(directory);
+    download = record?.download;
+    life = await downloadLife(download, identity);
+    const open = life !== 'ended' || (download && (record.waitingDownload || !rules.isFinished(record, download)));
+    if (!open) return downloadView(record, life, options);
+    saved = await requestStop(download, life === 'starting', directory);
   }
-  const current = rules.readRecord(directory)?.download;
-  if (current?.id !== download.id || await downloadLife(current, identity) !== 'live') return downloadStatus(options);
+  if (life !== 'live') return lookAtDownload(options);
   try {
-    (options.signal ?? process.kill)(current.process.pid, 'SIGTERM');
+    (options.signal ?? process.kill)(download.process.pid, 'SIGTERM');
   } catch (error) {
     if (error.code !== 'ESRCH') throw error;
   }
   const deadline = Date.now() + 10_000;
   do {
-    const view = await downloadStatus(options);
+    const view = await lookAtDownload(options);
     if (view.state !== 'running' || view.downloadId !== download.id) return view;
     await delay(40);
   } while (Date.now() < deadline);
-  return downloadStatus(options);
+  return lookAtDownload(options);
 }
 
 
@@ -687,7 +978,9 @@ async function main(args) {
     if (action === 'start') return downloadStart();
     if (action === 'status') return downloadStatus();
     if (action === 'stop') return downloadStop();
-    throw inputError('Expected download list, start, status, or stop.');
+    if (action === 'resume') return downloadResume(await jsonInput());
+    if (action === 'give-up') return downloadGiveUp(await jsonInput());
+    throw inputError('Expected download list, start, status, stop, resume, or give-up.');
   }
   if (args.length !== 1) throw inputError('Expected one setup command.');
   switch (command) {
@@ -721,4 +1014,5 @@ if (require.main === module) {
 }
 
 module.exports = { main, status, check, checkLimits, skipCheck, answer, collectCheck, saveConsent, compare,
-  downloadList, downloadStart, downloadStatus, downloadStop };
+  downloadList, downloadStart, downloadStatus, downloadStop, downloadResume, downloadGiveUp,
+  modelDownload };

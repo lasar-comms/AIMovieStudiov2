@@ -12,7 +12,7 @@ const { findFiles, leaveFiles, moveFiles, removeFolder, saveFile, showFolder } =
 const film = ['key', 'revision', 'projectId', 'createdAt', 'name'];
 const inputFields = {
   save: ['key', 'revision', 'source', 'note', 'changes', 'verified'],
-  'approve-idea': ['key', 'revision', 'description', 'words'],
+  'approve-idea': ['key', 'revision', 'description', 'words', 'lookText'],
   draft: ['key', 'revision', 'note', 'models', 'scenes', 'references', 'steps'],
   approve: ['key', 'revision', 'words'],
   reject: ['key', 'revision', 'words'],
@@ -85,11 +85,32 @@ async function approvePlan(input) {
   return changePlan(input, 'approve');
 }
 
+// The approval is saved first, so a silent studio loses nothing: the next review sends it again.
+async function approveIdeaAndLook(input) {
+  const result = approveIdea(input);
+  const { projectId, flow } = read(result.key);
+  const saved = flow.idea.lookApproval;
+  if (!saved) return { ...result, look: null };
+  let look = { approvalRevision: saved.approvalRevision, syncStatus: saved.syncStatus };
+  if (projectId && saved.syncStatus === 'pending') {
+    const studio = path.join(__dirname, '../../aimovie-cli/scripts/studio.cjs');
+    try {
+      const { stdout } = await exec(process.execPath, [studio, 'sync-look', '--project', projectId, '--timeout', '20'], {
+        timeout: 60_000, windowsHide: true,
+      });
+      ({ look } = JSON.parse(stdout));
+    } catch {
+      look.reason = { code: 'studio.unavailable' };
+    }
+  }
+  return { ...result, revision: read(result.key).revision, look };
+}
+
 const writes = new Map([
   ['save', save],
   ...['draft', 'reject'].map((action) => [action, (input) => changePlan(input, action)]),
   ['approve', approvePlan],
-  ['approve-idea', approveIdea],
+  ['approve-idea', approveIdeaAndLook],
   ['model', chooseModel],
   ['skip', skipSteps],
   ...['leave-out', 'bring-back'].map((action) => [action, (input) => leaveOut(input, action)]),

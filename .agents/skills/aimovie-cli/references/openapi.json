@@ -92,6 +92,68 @@
         ]
       }
     },
+    "/api/projects/{project_id}/approved-look": {
+      "put": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Sync Approved Look",
+        "description": "Make an approved film look effective for generation.",
+        "operationId": "sync_approved_look_api_projects__project_id__approved_look_put",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookApprovalSync"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/approved-look/bind": {
+      "post": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Bind Approved Look",
+        "description": "Return the stable identity of a film without a creation date, after the director confirmed it.",
+        "operationId": "bind_approved_look_api_projects__project_id__approved_look_bind_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookBinding"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects/{project_id}/agent-files": {
       "get": {
         "tags": [
@@ -1404,6 +1466,22 @@
               ],
               "title": "Extra Params"
             }
+          },
+          {
+            "name": "look_source_project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Look Source Project Id"
+            }
           }
         ]
       }
@@ -1455,7 +1533,7 @@
           "Shots"
         ],
         "summary": "Check Long Take Status",
-        "description": "Poll the status of a long take generation.\n\nChecks the current segment's ComfyUI job. When it completes, starts the next\nsegment. When all segments are done, stitches them with ffmpeg and stores\nthe result as a single take on the shot.",
+        "description": "Report a long take and move it one step.\n\nOnly one request at a time moves a take. The others report the recorded progress.",
         "operationId": "check_long_take_status_api_shots_long_take_status__job_id__get",
         "parameters": [
           {
@@ -1628,7 +1706,7 @@
           "Generate"
         ],
         "summary": "Generate Image",
-        "description": "Generate an image using the selected driver.\n\nextra_params: JSON-encoded string with optional keys like {\"loras\": [...], \"cfg\": ..., \"steps\": ...}",
+        "description": "Generate an image using the selected driver. With a project, its approved look is added.\n\nextra_params: JSON-encoded string with optional keys like {\"loras\": [...], \"cfg\": ..., \"steps\": ...}",
         "operationId": "generate_image_api_generate_image_post",
         "parameters": [
           {
@@ -1716,6 +1794,38 @@
                 }
               ],
               "title": "Extra Params"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "look_source_project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Look Source Project Id"
             }
           }
         ],
@@ -1892,7 +2002,7 @@
           "Render"
         ],
         "summary": "Render Video",
-        "description": "Submit a video generation job.",
+        "description": "Submit a video generation job. With a project, its approved look is added.",
         "operationId": "render_video_api_render_video_post",
         "parameters": [
           {
@@ -1936,7 +2046,7 @@
             "required": false,
             "schema": {
               "type": "number",
-              "default": 5,
+              "default": 5.0,
               "title": "Duration Seconds"
             }
           },
@@ -2002,6 +2112,38 @@
                 }
               ],
               "title": "Reference Video Path"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "look_source_project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Look Source Project Id"
             }
           }
         ]
@@ -3546,10 +3688,10 @@
           },
           "segment_duration": {
             "type": "number",
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Segment Duration",
             "description": "Duration per segment in seconds. Capped by model's max duration.",
-            "default": 5
+            "default": 5.0
           },
           "seed": {
             "anyOf": [
@@ -3598,6 +3740,18 @@
             "type": "array",
             "title": "Reference Image Paths",
             "description": "Additional reference images (subject/scene/style lock) passed to every segment"
+          },
+          "look_source_project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Look Source Project Id",
+            "description": "Film whose look to use. Only the current film is accepted"
           }
         },
         "type": "object",
@@ -3607,6 +3761,67 @@
         ],
         "title": "LongTakeRequest",
         "description": "Request to generate a long take via keyframe interpolation.\n\nMultiple keyframes are interpolated pairwise using FLF2V,\nthen stitched together with ffmpeg into a single continuous video.\n\nEach keyframe can be defined by an image, a prompt, or both:\n- Image only: FLF2V interpolates between the images\n- Prompt only: An image is generated via T2I from the prompt, then FLF2V\n- Both: FLF2V uses the image, prompt enriches the segment description\n\nPer-keyframe prompts follow the MiniMax H3 Director Chain pattern:\n- `prompt` is the global prompt (scene context, overall action)\n- `keyframe_prompts[i]` describes what happens *by* keyframe i\n- Segment between KF[i] and KF[i+1] uses: global_prompt + keyframe_prompts[i+1]"
+      },
+      "LookApprovalSync": {
+        "properties": {
+          "approval_revision": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Approval Revision"
+          },
+          "look_text": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Look Text"
+          },
+          "project_created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Created At"
+          },
+          "legacy_instance_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legacy Instance Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "approval_revision",
+          "look_text"
+        ],
+        "title": "LookApprovalSync"
+      },
+      "LookBinding": {
+        "properties": {
+          "confirmed": {
+            "type": "boolean",
+            "const": true,
+            "title": "Confirmed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "confirmed"
+        ],
+        "title": "LookBinding"
       },
       "MultiAngleRequest": {
         "properties": {
@@ -3683,6 +3898,30 @@
             "type": "object",
             "title": "Extra Params",
             "description": "Model-specific extra params (e.g. loras)"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id",
+            "description": "Film of the source image. It must match the image when given"
+          },
+          "look_source_project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Look Source Project Id",
+            "description": "Film whose look to use. Only the current film is accepted"
           }
         },
         "type": "object",
@@ -4540,6 +4779,30 @@
             "type": "object",
             "title": "Extra Params",
             "description": "Model-specific extra params (e.g. loras, cfg, steps)"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id",
+            "description": "Film of the shot. It must match the shot when given"
+          },
+          "look_source_project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Look Source Project Id",
+            "description": "Film whose look to use. Only the current film is accepted"
           }
         },
         "type": "object",
@@ -4617,8 +4880,8 @@
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 4096,
-                "minimum": 256
+                "maximum": 4096.0,
+                "minimum": 256.0
               },
               {
                 "type": "null"
@@ -4630,8 +4893,8 @@
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 4096,
-                "minimum": 256
+                "maximum": 4096.0,
+                "minimum": 256.0
               },
               {
                 "type": "null"
@@ -4643,7 +4906,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -4655,8 +4918,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 1,
-                "minimum": 0
+                "maximum": 1.0,
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -4686,6 +4949,18 @@
           "shot_type": {
             "$ref": "#/components/schemas/ShotType",
             "default": "medium"
+          },
+          "look_source_project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Look Source Project Id",
+            "description": "Film whose look to use. Only the current film is accepted"
           }
         },
         "type": "object",
@@ -4736,10 +5011,10 @@
           },
           "duration_seconds": {
             "type": "number",
-            "maximum": 30,
-            "minimum": 1,
+            "maximum": 30.0,
+            "minimum": 1.0,
             "title": "Duration Seconds",
-            "default": 5
+            "default": 5.0
           },
           "seed": {
             "anyOf": [
@@ -4872,6 +5147,18 @@
             "type": "object",
             "title": "Extra Params",
             "description": "Model-specific extra params (e.g. enhance_prompt for LTX IA2V)"
+          },
+          "look_source_project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Look Source Project Id",
+            "description": "Film whose look to use. Only the current film is accepted"
           }
         },
         "type": "object",

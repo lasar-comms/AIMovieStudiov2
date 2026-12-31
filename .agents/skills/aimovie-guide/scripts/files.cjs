@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const setup = require('../../aimovie-start/scripts/setup-rules.cjs');
 const { missingFor } = require('./flow.cjs');
-const { check, folder: progressFolder, journalFacts, journalFile, projects, publicReservation, read, refuseMissing,
+const { check, folder: progressFolder, journalFacts, journalFile, projects, publicReservation, read, refuseMissing, rememberSavedFile,
   setupTestProject, text, withLock } = require('./journal.cjs');
 
 // Working files of a film lie beside its journal, in AIMovieProgress/<key>/files.
@@ -39,11 +39,11 @@ function isInside(folder, file) {
   return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
 }
 
-function askGit(...args) {
+function askGit(args, { timeout = 15000, input = '' } = {}) {
   // A program that git itself started may point it at another repository.
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
   return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', env: { ...env, GIT_OPTIONAL_LOCKS: '0' },
-    maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000, windowsHide: true });
+    maxBuffer: 1 << 28, stdio: ['pipe', 'pipe', 'ignore'], input, timeout, windowsHide: true });
 }
 
 // Whether the repository would track a new file there. null means that git did not answer.
@@ -51,10 +51,19 @@ function wouldTrack(file) {
   const target = realPath(file);
   if (!isInside(root, target)) return false;
   try {
-    askGit('check-ignore', '-q', '--', target);
+    askGit(['check-ignore', '-q', '--', target]);
     return false;
   } catch (error) {
     return error.status === 1 ? true : null;
+  }
+}
+
+// Those of the files in the repository that git ignores. null means that git did not answer in time.
+function ignoredFiles(files, timeout) {
+  try {
+    return new Set(askGit(['check-ignore', '-z', '--stdin'], { timeout, input: files.join('\0') }).split('\0').filter(Boolean));
+  } catch (error) {
+    return error.status === 1 ? new Set() : null;
   }
 }
 
@@ -106,6 +115,18 @@ function outputFile(file, key) {
   const target = path.join(filmFolder(key).filesFolder, ...parts);
   check(!outputNeedsFilm(target), 'Git would track the film output', 'file.folder_tracked', { file: target }, 2);
   return filmFile(key, parts);
+}
+
+// Tells the journal of a film about a file that was just written. The file is saved either way, so this never fails.
+function rememberFile(key, file) {
+  if (!text(key)) return { remembered: false };
+  try {
+    const saved = realPath(file);
+    if (isInside(realPath(filmFolder(key).folder), saved)) return { remembered: null };
+    return { remembered: true, ...rememberSavedFile(key, saved) };
+  } catch {
+    return { remembered: false };
+  }
 }
 
 function nameParts(name) {
@@ -164,7 +185,8 @@ function saveFile(input) {
   if (useAsked) fs.mkdirSync(path.dirname(file), { recursive: true });
   refuseTaken(file, () => sourceFile ? fs.copyFileSync(sourceFile, file, fs.constants.COPYFILE_EXCL)
     : fs.writeFileSync(file, contents, { flag: 'wx' }));
-  return { file, place: useAsked ? 'asked' : 'film_folder', askedPlaceTracked, usedAtStep };
+  return { file, place: useAsked ? 'asked' : 'film_folder', askedPlaceTracked, usedAtStep,
+    ...(useAsked ? rememberFile(key, file) : { remembered: null }) };
 }
 
 function hashFile(file) {
@@ -230,7 +252,7 @@ function fileKind(file) {
 function misplacedFiles() {
   let listed;
   try {
-    listed = askGit('ls-files', '--others', '--exclude-standard', '-z').split('\0').filter(Boolean);
+    listed = askGit(['ls-files', '--others', '--exclude-standard', '-z']).split('\0').filter(Boolean);
   } catch {
     return null;
   }
@@ -334,4 +356,4 @@ async function leaveFiles(input) {
   return { left: files };
 }
 
-module.exports = { findFiles, leaveFiles, moveFiles, outputFile, outputNeedsFilm, removeFolder, saveFile, showFolder };
+module.exports = { fileKind, findFiles, ignoredFiles, kinds, leaveFiles, moveFiles, outputFile, outputNeedsFilm, realPath, rememberFile, removeFolder, root, saveFile, showFolder };

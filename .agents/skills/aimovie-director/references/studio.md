@@ -48,6 +48,15 @@ The warning compares only the horizontal angles of two shots, measured around th
 - Words such as running, falling, or fighting add "dynamic action, characters in motion". For a frozen pose, use other words.
 - The project's shared look (`look_prompt_suffix`) is stored but was not found in the code that builds prompts. Put the look in the scene and shot descriptions or in a style reference.
 
+## Language
+
+Local models follow English instructions. Translate the director's idea yourself and keep talking to the director in their language.
+
+- Write in English: prompts, negative prompts, keyframe prompts, and the `description` of scenes and library assets, because the studio adds them to prompts. If an older description is in another language, offer to replace it with an English one before generating.
+- Keep in the film's language, word for word: spoken lines and text visible in the frame, both in double quotation marks, for example `The sign reads "ВИХІД"`.
+- Write names exactly as in the library.
+- Tell the director the meaning of the prompt in their language when they ask what was sent.
+
 ## Frame prompt
 
 Write in English, in plain sentences: who is where in the frame, pose and look with direction, the prop or detail that matters, light source and side, then the size. Describe one frozen moment, normally the start state of the shot. Repeat the fixed list from the storyboard word for word. Keep names exactly as in the library.
