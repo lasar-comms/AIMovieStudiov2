@@ -1,0 +1,1771 @@
+# Feature contract. See api-sync-report.md for rollout and binding decisions.
+openapi: 3.1.0
+info:
+  title: AI Movie Studio 2 — Reliable Prompts
+  version: 0.1.0
+  description: Apply the effective film look on frame and clip generation, and verify complete English instructions
+    for local models while preserving literal film text. This feature contract extends the existing local Studio
+    API. The release path inventory includes provider and workflow variants.
+servers:
+- url: http://127.0.0.1:8001
+  description: Local Studio API
+security:
+- BearerAuth: []
+paths:
+  /api/shots/frame:
+    post:
+      tags:
+      - Shots
+      summary: Generate Shot Frame
+      description: Film ownership is resolved from the shot; an explicit project must match. Regeneration is
+        another admission. Resolve the film from trusted records and snapshot its effective approval at admission.
+        The approved look controls conflicting visual style. Preserve subjects and action. Local model instructions,
+        including studio and driver additions, are verified in English with literal film text restored. When
+        generation is permitted with no effective approval, omit the look. Workflow-specific and driver-specific
+        final-text checks still apply.
+      operationId: generate_shot_frame_api_shots_frame_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShotFrameGenerateRequest'
+            example:
+              shot_id: test-shot
+              project_id: test-film
+              prompt: The cyclist stops by the lamp.
+        required: true
+      security: []
+      responses:
+        '200':
+          description: Existing generation response after successful preparation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageGeneration'
+              example:
+                job_id: test-job
+                status: processing
+        '400':
+          $ref: '#/components/responses/InvalidGenerationRequest'
+        '403':
+          $ref: '#/components/responses/ForeignLookSource'
+        '422':
+          $ref: '#/components/responses/InvalidGenerationInput'
+        '404':
+          $ref: '#/components/responses/GenerationTargetNotFound'
+  /api/shots/variation:
+    post:
+      tags:
+      - Shots
+      summary: Generate Shot Variation
+      description: Resolve the source shot within the bound film. Keep the existing variation result envelope.
+        Resolve the film from trusted records and snapshot its effective approval at admission. The approved
+        look controls conflicting visual style. Preserve subjects and action. Local model instructions, including
+        studio and driver additions, are verified in English with literal film text restored. When generation
+        is permitted with no effective approval, omit the look. Workflow-specific and driver-specific final-text
+        checks still apply.
+      operationId: generate_shot_variation_api_shots_variation_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShotVariationRequest'
+            example:
+              project_id: test-film
+              source_shot_id: test-shot
+              name: Test variation
+              prompt: The cyclist stops by the lamp.
+        required: true
+      security: []
+      responses:
+        '200':
+          description: Existing generation response after successful preparation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VariationGeneration'
+              example:
+                shot:
+                  id: test-variation
+                generation:
+                  job_id: test-job
+                  status: processing
+        '400':
+          $ref: '#/components/responses/InvalidGenerationRequest'
+        '403':
+          $ref: '#/components/responses/ForeignLookSource'
+        '422':
+          $ref: '#/components/responses/InvalidGenerationInput'
+        '404':
+          $ref: '#/components/responses/GenerationTargetNotFound'
+  /api/shots/angles:
+    post:
+      tags:
+      - Shots
+      summary: Generate Camera Angles
+      description: Apply preparation to every model-backed angle before any dispatch. Classify the 3d_camera
+        variant separately in the release inventory. Resolve film ownership from trusted source context when
+        bound. Resolve the film from trusted records and snapshot its effective approval at admission. The approved
+        look controls conflicting visual style. Preserve subjects and action. Local model instructions, including
+        studio and driver additions, are verified in English with literal film text restored. When generation
+        is permitted with no effective approval, omit the look. Workflow-specific and driver-specific final-text
+        checks still apply.
+      operationId: generate_camera_angles_api_shots_angles_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MultiAngleRequest'
+            example:
+              project_id: test-film
+              source_image_path: /assets/test-film/shots/test-shot/frame.png
+              base_prompt: The cyclist stops by the lamp.
+        required: true
+      security: []
+      responses:
+        '200':
+          description: Existing generation response after successful preparation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AngleSubmission'
+              example:
+                job_id: test-batch
+                status: processing
+                method: qwen_multiangle
+                sub_jobs:
+                - sub_job_id: test-job
+                  angle: side_left
+                  status: processing
+                angles:
+                - side_left
+        '400':
+          $ref: '#/components/responses/InvalidGenerationRequest'
+        '403':
+          $ref: '#/components/responses/ForeignLookSource'
+        '422':
+          $ref: '#/components/responses/InvalidGenerationInput'
+  /api/shots/video:
+    post:
+      tags:
+      - Shots
+      summary: Generate Shot Video
+      description: Keep the existing clip admission and take allocation. Resolve the film from trusted records
+        and snapshot its effective approval at admission. The approved look controls conflicting visual style.
+        Preserve subjects and action. Local model instructions, including studio and driver additions, are verified
+        in English with literal film text restored. When generation is permitted with no effective approval,
+        omit the look. Workflow-specific and driver-specific final-text checks still apply.
+      operationId: generate_shot_video_api_shots_video_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShotVideoGenerateRequest'
+            example:
+              project_id: test-film
+              shot_id: test-shot
+              prompt: The cyclist stops by the lamp.
+        required: true
+      security: []
+      responses:
+        '200':
+          description: Existing generation response after successful preparation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShotVideoGeneration'
+              example:
+                job_id: test-job
+                status: processing
+                shot_id: test-shot
+                take_id: test-take
+        '400':
+          $ref: '#/components/responses/InvalidGenerationRequest'
+        '403':
+          $ref: '#/components/responses/ForeignLookSource'
+        '422':
+          $ref: '#/components/responses/InvalidGenerationInput'
+        '404':
+          $ref: '#/components/responses/GenerationTargetNotFound'
+  /api/shots/retake:
+    post:
+      tags:
+      - Shots
+      summary: Generate Retake
+      description: Prepare the effective instructions for this retake using the chosen model and current film.
+        Resolve the film from trusted records and snapshot its effective approval at admission. The approved
+        look controls conflicting visual style. Preserve subjects and action. Local model instructions, including
+        studio and driver additions, are verified in English with literal film text restored. When generation
+        is permitted with no effective approval, omit the look. Workflow-specific and driver-specific final-text
+        checks still apply.
+      operationId: generate_retake_api_shots_retake_post
+      parameters:
+      - name: project_id
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Project Id
+        example: test-film
+      - name: shot_id
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Shot Id
+        example: test-shot
+      - name: start_seconds
+        in: query
+        required: true
+        schema:
+          type: number
+          title: Start Seconds
+        example: 0
+      - name: end_seconds
+        in: query
+        required: true
+        schema:
+          type: number
+          title: End Seconds
+        example: 1
+      - name: prompt
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Prompt
+        example: The cyclist stops by the lamp.
+      - name: model_id
+        in: query
+        required: false
+        schema:
+          type: string
+          default: minimax_h3
+          title: Model Id
+        example: minimax_h3
+      - name: seed
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Seed
+      - name: extra_params
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Extra Params
+        example: '{}'
+      - $ref: '#/components/parameters/LookSourceQuery'
+      security: []
+      responses:
+        '200':
+          description: Existing generation response after successful preparation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShotVideoGeneration'
+              example:
+                job_id: test-job
+                status: processing
+                shot_id: test-shot
+                take_id: test-take
+                is_retake: true
+        '400':
+          $ref: '#/components/responses/InvalidGenerationRequest'
+        '403':
+          $ref: '#/components/responses/ForeignLookSource'
+        '422':
+          $ref: '#/components/responses/InvalidGenerationInput'
+        '404':
+          $ref: '#/components/responses/GenerationTargetNotFound'
+  /api/shots/long-take:
+    post:
+      tags:
+      - Shots
+      summary: Generate Long Take
+      description: Preflight all segments and prompt-only keyframes. Freeze each child’s destination, workflow
+        and text before starting any child. Resolve the film from trusted records and snapshot its effective
+        approval at admission. The approved look controls conflicting visual style. Preserve subjects and action.
+        Local model instructions, including studio and driver additions, are verified in English with literal
+        film text restored. When generation is permitted with no effective approval, omit the look. Workflow-specific
+        and driver-specific final-text checks still apply.
+      operationId: generate_long_take_api_shots_long_take_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LongTakeRequest'
+            example:
+              project_id: test-film
+              shot_id: test-shot
+              prompt: The cyclist stops by the lamp.
+              keyframe_prompts:
+              - A cyclist approaches the lamp.
+              - The cyclist stops by the lamp.
+        required: true
+      security: []
+      responses:
+        '200':
+          description: Existing generation response after successful preparation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LongTakeAdmission'
+              example:
+                job_id: test-job
+                take_id: test-take
+                shot_id: test-shot
+                total_segments: 1
+                total_duration: 5
+                status: generating
+        '400':
+          $ref: '#/components/responses/InvalidGenerationRequest'
+        '403':
+          $ref: '#/components/responses/ForeignLookSource'
+        '422':
+          $ref: '#/components/responses/InvalidGenerationInput'
+        '404':
+          $ref: '#/components/responses/GenerationTargetNotFound'
+  /api/generate/image:
+    post:
+      tags:
+      - Generate
+      summary: Generate Image
+      description: Use trusted project context if film-bound. Standalone input omits project context and follows
+        local instruction preparation. Retain the existing optional array body. Resolve the film from trusted
+        records and snapshot its effective approval at admission. The approved look controls conflicting visual
+        style. Preserve subjects and action. Local model instructions, including studio and driver additions,
+        are verified in English with literal film text restored. When generation is permitted with no effective
+        approval, omit the look. Workflow-specific and driver-specific final-text checks still apply.
+      operationId: generate_image_api_generate_image_post
+      parameters:
+      - name: prompt
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Prompt
+        example: The cyclist stops by the lamp.
+      - name: model_id
+        in: query
+        required: false
+        schema:
+          type: string
+          default: qwen_image
+          title: Model Id
+        example: qwen_image
+      - name: negative_prompt
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Negative Prompt
+      - name: width
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 1024
+          title: Width
+      - name: height
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 1024
+          title: Height
+      - name: seed
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Seed
+      - name: extra_params
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Extra Params
+        example: '{}'
+      - $ref: '#/components/parameters/ProjectQuery'
+      - $ref: '#/components/parameters/LookSourceQuery'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: string
+              title: Reference Image Paths
+            example:
+            - /assets/test-film/shots/test-shot/frame.png
+      security: []
+      responses:
+        '200':
+          description: Existing generation response after successful preparation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageGeneration'
+              example:
+                job_id: test-job
+                status: processing
+        '400':
+          $ref: '#/components/responses/InvalidGenerationRequest'
+        '403':
+          $ref: '#/components/responses/ForeignLookSource'
+        '422':
+          $ref: '#/components/responses/InvalidGenerationInput'
+  /api/render/video:
+    post:
+      tags:
+      - Render
+      summary: Render Video
+      description: Use trusted project context if film-bound. Standalone input omits project context and follows
+        local instruction preparation. Resolve the film from trusted records and snapshot its effective approval
+        at admission. The approved look controls conflicting visual style. Preserve subjects and action. Local
+        model instructions, including studio and driver additions, are verified in English with literal film
+        text restored. When generation is permitted with no effective approval, omit the look. Workflow-specific
+        and driver-specific final-text checks still apply.
+      operationId: render_video_api_render_video_post
+      parameters:
+      - name: prompt
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Prompt
+        example: The cyclist stops by the lamp.
+      - name: model_id
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ltx_video_2_3
+          title: Model Id
+        example: ltx_video_2_3
+      - name: negative_prompt
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Negative Prompt
+      - name: duration_seconds
+        in: query
+        required: false
+        schema:
+          type: number
+          default: 5
+          title: Duration Seconds
+      - name: seed
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Seed
+      - name: first_frame_path
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: First Frame Path
+      - name: last_frame_path
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Last Frame Path
+      - name: reference_video_path
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reference Video Path
+      - $ref: '#/components/parameters/ProjectQuery'
+      - $ref: '#/components/parameters/LookSourceQuery'
+      security: []
+      responses:
+        '200':
+          description: Existing generation response after successful preparation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VideoGeneration'
+              example:
+                job_id: test-job
+                status: processing
+        '400':
+          $ref: '#/components/responses/InvalidGenerationRequest'
+        '403':
+          $ref: '#/components/responses/ForeignLookSource'
+        '422':
+          $ref: '#/components/responses/InvalidGenerationInput'
+  /api/shots/status/{job_id}:
+    get:
+      tags:
+      - Shots
+      summary: Check Generation Status
+      description: Read existing job progress. Resolve dispatch context from the admitted request wherever work
+        is deferred.
+      operationId: check_generation_status_api_shots_status__job_id__get
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+        example: test-job
+      - name: model_id
+        in: query
+        required: false
+        schema:
+          type: string
+          default: qwen_image_edit
+          title: Model Id
+        example: qwen_image_edit
+      security: []
+      responses:
+        '200':
+          description: Existing job status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageGeneration'
+              example:
+                job_id: test-job
+                status: processing
+        '400':
+          $ref: '#/components/responses/InvalidGenerationRequest'
+  /api/shots/angles/status/{job_id}:
+    get:
+      tags:
+      - Shots
+      summary: Check Angles Status
+      description: Read existing job progress. Resolve dispatch context from the admitted request wherever work
+        is deferred.
+      operationId: check_angles_status_api_shots_angles_status__job_id__get
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+        example: test-job
+      - name: model_id
+        in: query
+        required: false
+        schema:
+          type: string
+          default: qwen_multiangle
+          title: Model Id
+        example: qwen_multiangle
+      security: []
+      responses:
+        '200':
+          description: Existing job status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AngleStatus'
+              example:
+                job_id: test-job
+                status: processing
+        '400':
+          $ref: '#/components/responses/InvalidGenerationRequest'
+  /api/shots/video/status/{job_id}:
+    get:
+      tags:
+      - Shots
+      summary: Check Video Status
+      description: Read existing job progress. Resolve dispatch context from the admitted request wherever work
+        is deferred.
+      operationId: check_video_status_api_shots_video_status__job_id__get
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+        example: test-job
+      - name: model_id
+        in: query
+        required: false
+        schema:
+          type: string
+          default: fal_seedance_2_5
+          title: Model Id
+        example: fal_seedance_2_5
+      security: []
+      responses:
+        '200':
+          description: Existing job status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VideoGeneration'
+              example:
+                job_id: test-job
+                status: processing
+        '400':
+          $ref: '#/components/responses/InvalidGenerationRequest'
+  /api/shots/long-take/status/{job_id}:
+    get:
+      tags:
+      - Shots
+      summary: Check Long Take Status
+      description: Read or advance the original job under its frozen film, approval, workflow and destination.
+        Overlapping polls share an attempt claim. An eligible segment retries once. Terminal failure may include
+        a recoverable partial take in the original film.
+      operationId: check_long_take_status_api_shots_long_take_status__job_id__get
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+        example: test-job
+      security: []
+      responses:
+        '200':
+          description: Progress or terminal outcome of the original job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LongTakeStatus'
+              examples:
+                running:
+                  value:
+                    status: generating
+                    progress:
+                      current: 0
+                      total: 2
+                failed:
+                  value:
+                    status: failed
+                    error: The selected destination is unavailable.
+                    progress:
+                      current: 0
+                      total: 2
+                partial:
+                  value:
+                    status: partial_failure
+                    error: The segment retry failed.
+                    video_url: /assets/test-film/shots/test-shot/take_test-take.mp4
+                    take_id: test-take
+                    shot_id: test-shot
+                    progress:
+                      current: 1
+                      total: 2
+                completed:
+                  value:
+                    status: completed
+                    video_url: /assets/test-film/shots/test-shot/take_test-take.mp4
+                    take_id: test-take
+                    shot_id: test-shot
+                    progress:
+                      current: 2
+                      total: 2
+        '404':
+          $ref: '#/components/responses/GenerationTargetNotFound'
+  /api/generate/status/{job_id}:
+    get:
+      tags:
+      - Generate
+      summary: Check Status
+      description: Read existing job progress. Resolve dispatch context from the admitted request wherever work
+        is deferred.
+      operationId: check_status_api_generate_status__job_id__get
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+        example: test-job
+      - name: model_id
+        in: query
+        required: false
+        schema:
+          type: string
+          default: qwen_image
+          title: Model Id
+        example: qwen_image
+      security: []
+      responses:
+        '200':
+          description: Existing job status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageGeneration'
+              example:
+                job_id: test-job
+                status: processing
+        '400':
+          $ref: '#/components/responses/InvalidGenerationRequest'
+  /api/render/status/{job_id}:
+    get:
+      tags:
+      - Render
+      summary: Check Render Status
+      description: Read existing job progress. Resolve dispatch context from the admitted request wherever work
+        is deferred.
+      operationId: check_render_status_api_render_status__job_id__get
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+        example: test-job
+      - name: model_id
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ltx_video_2_3
+          title: Model Id
+        example: ltx_video_2_3
+      security: []
+      responses:
+        '200':
+          description: Existing job status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VideoGeneration'
+              example:
+                job_id: test-job
+                status: processing
+        '400':
+          $ref: '#/components/responses/InvalidGenerationRequest'
+  /api/projects/{project_id}/approved-look/bind:
+    post:
+      operationId: bind_approved_look_api_projects__project_id__approved_look_bind_post
+      summary: Bind an explicitly confirmed undated film
+      description: Call through the guided gateway only after the Director confirms the association.
+        Returns the server-issued legacy instance ID. Save it against the confirmed guided journal and
+        reuse it for approval sync. Rebinding a previously linked journal requires explicit reconciliation.
+      security: []
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ProjectReference'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirmed]
+              additionalProperties: false
+              properties:
+                confirmed:
+                  const: true
+      responses:
+        '200':
+          description: Stable instance ID for the confirmed undated film.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [legacy_instance_id]
+                properties:
+                  legacy_instance_id:
+                    type: string
+                    minLength: 1
+        '404':
+          $ref: '#/components/responses/GenerationTargetNotFound'
+        '409':
+          description: The film has a persisted creation timestamp. Use its dated identity.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/InvalidGenerationInput'
+        '503':
+          description: The private binding could not be read or committed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/projects/{project_id}/approved-look:
+    put:
+      operationId: sync_approved_look_api_projects__project_id__approved_look_put
+      summary: Synchronise the approved film look
+      description: Proposed gateway route. Compare identity and approval revision under project lifecycle coordination.
+        An exact repeat acknowledges an already committed revision. A greater valid revision replaces the private
+        record atomically. Failed sync leaves the previous record effective. Revision and project identity provide
+        record-level replay safety for this write. Legacy binding uses a verified server-issued instance ID;
+        obtain it through the explicit binding operation.
+      security: []
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ProjectReference'
+        example: test-film
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LookApprovalSync'
+            examples:
+              dated:
+                value:
+                  project_created_at: '2026-12-31T10:00:00Z'
+                  legacy_instance_id: null
+                  approval_revision: 4
+                  look_text: Soft backlight and muted blue shadows.
+              boundLegacy:
+                value:
+                  project_created_at: null
+                  legacy_instance_id: test-instance
+                  approval_revision: 4
+                  look_text: Soft backlight and muted blue shadows.
+      responses:
+        '200':
+          description: The effective revision was already committed or has just been committed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LookApprovalAcknowledgement'
+              example:
+                approval_revision: 4
+        '404':
+          description: The target film could not be resolved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: project.not_found
+                message: The target film could not be found.
+                detail: The target film could not be found.
+        '409':
+          description: Project identity mismatch, stale revision or differing text at the same revision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: look.approval_conflict
+                message: The approval remains pending. Reconcile the film and approval revision.
+                detail: The approval remains pending. Reconcile the film and approval revision.
+        '422':
+          description: The submitted approval input failed validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: look.approval_invalid
+                message: Check the approval revision, visual text and film identity.
+                detail: Check the approval revision, visual text and film identity.
+        '503':
+          description: The private record could not be committed. The prior effective revision is retained.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: look.sync_unavailable
+                message: The approval remains pending. Synchronise it again when the studio can save it.
+                detail: The approval remains pending. Synchronise it again when the studio can save it.
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      required:
+      - detail
+      properties:
+        detail:
+          description: Human-readable message or the existing framework validation details.
+          anyOf:
+          - type: string
+          - type: array
+            items:
+              type: object
+        code:
+          type: string
+          pattern: ^[a-z_]+\.[a-z_]+$
+        message:
+          type: string
+        details:
+          type: object
+          description: Optional safe structured context.
+      dependentRequired:
+        code: [message]
+        message: [code]
+        detail: [code]
+    ProjectReference:
+      type: string
+      description: Resolve this live film and verify ownership of any bound shot or source asset.
+    LookSourceReference:
+      type: string
+      description: Explicit look source project ID. Reject a foreign reference before reading its look. Ordinary
+        text is independent.
+    GenerationStatus:
+      type: string
+      enum:
+      - pending
+      - in_queue
+      - processing
+      - completed
+      - failed
+    ImageGeneration:
+      type: object
+      required:
+      - job_id
+      - status
+      properties:
+        job_id:
+          type: string
+        status:
+          $ref: '#/components/schemas/GenerationStatus'
+        image_paths:
+          type: array
+          items:
+            type: string
+        image_urls:
+          type: array
+          items:
+            type: string
+        error_message:
+          type:
+          - string
+          - 'null'
+        metadata:
+          type: object
+          additionalProperties: true
+    VideoGeneration:
+      type: object
+      required:
+      - job_id
+      - status
+      properties:
+        job_id:
+          type: string
+        status:
+          $ref: '#/components/schemas/GenerationStatus'
+        video_path:
+          type:
+          - string
+          - 'null'
+        video_url:
+          type:
+          - string
+          - 'null'
+        error_message:
+          type:
+          - string
+          - 'null'
+        metadata:
+          type: object
+          additionalProperties: true
+    ShotVideoGeneration:
+      allOf:
+      - $ref: '#/components/schemas/VideoGeneration'
+      - type: object
+        required:
+        - shot_id
+        - take_id
+        properties:
+          shot_id:
+            type: string
+          take_id:
+            type: string
+          continuity_warning:
+            type:
+            - string
+            - 'null'
+          is_retake:
+            type: boolean
+    VariationGeneration:
+      type: object
+      required:
+      - shot
+      - generation
+      properties:
+        shot:
+          type: object
+          additionalProperties: true
+        generation:
+          $ref: '#/components/schemas/ImageGeneration'
+    LongTakeAdmission:
+      type: object
+      required:
+      - job_id
+      - take_id
+      - shot_id
+      - total_segments
+      - total_duration
+      - status
+      properties:
+        job_id:
+          type: string
+        take_id:
+          type: string
+        shot_id:
+          type: string
+        total_segments:
+          type: integer
+        total_duration:
+          type: number
+        status:
+          const: generating
+    LongTakeProgress:
+      type: object
+      required:
+      - current
+      - total
+      properties:
+        current:
+          type: integer
+        total:
+          type: integer
+    LongTakeStatus:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          enum:
+          - generating
+          - stitching
+          - completed
+          - failed
+          - partial_failure
+        progress:
+          $ref: '#/components/schemas/LongTakeProgress'
+        video_url:
+          type:
+          - string
+          - 'null'
+        take_id:
+          type: string
+        shot_id:
+          type: string
+        error:
+          type:
+          - string
+          - 'null'
+    AngleDispatch:
+      type: object
+      required:
+      - sub_job_id
+      - angle
+      - status
+      properties:
+        sub_job_id:
+          type: string
+        angle:
+          type: string
+        status:
+          $ref: '#/components/schemas/GenerationStatus'
+        error_message:
+          type:
+          - string
+          - 'null'
+    AngleBatch:
+      type: object
+      required:
+      - job_id
+      - status
+      - method
+      - sub_jobs
+      - angles
+      properties:
+        job_id:
+          type: string
+        status:
+          $ref: '#/components/schemas/GenerationStatus'
+        method:
+          const: qwen_multiangle
+        sub_jobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/AngleDispatch'
+        angles:
+          type: array
+          items:
+            type: string
+        error_message:
+          type:
+          - string
+          - 'null'
+    CameraDirection:
+      type: object
+      required:
+      - job_id
+      - status
+      properties:
+        job_id:
+          type: string
+        status:
+          type: string
+        angle_images:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        error_message:
+          type:
+          - string
+          - 'null'
+    AngleSubmission:
+      anyOf:
+      - $ref: '#/components/schemas/AngleBatch'
+      - $ref: '#/components/schemas/CameraDirection'
+      description: AngleBatch applies to qwen_multiangle; CameraDirection applies to 3d_camera.
+    AngleStatus:
+      anyOf:
+      - $ref: '#/components/schemas/ImageGeneration'
+      - $ref: '#/components/schemas/CameraDirection'
+    ShotFrameGenerateRequest:
+      properties:
+        shot_id:
+          type: string
+          title: Shot Id
+        prompt:
+          type: string
+          title: Prompt
+        negative_prompt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Negative Prompt
+        model_id:
+          type: string
+          title: Model Id
+          default: qwen_image
+        width:
+          type: integer
+          title: Width
+          default: 1024
+        height:
+          type: integer
+          title: Height
+          default: 1024
+        seed:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Seed
+        denoise:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Denoise
+        cfg:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Cfg
+        steps:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Steps
+        reference_image_paths:
+          items:
+            type: string
+          type: array
+          title: Reference Image Paths
+        composition_preset:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Composition Preset
+        horizontal_angle:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Horizontal Angle
+        vertical_angle:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Vertical Angle
+        zoom:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Zoom
+        prompt_override:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Prompt Override
+        extra_params:
+          additionalProperties: true
+          type: object
+          title: Extra Params
+          description: Model-specific extra params (e.g. loras, cfg, steps)
+        project_id:
+          $ref: '#/components/schemas/ProjectReference'
+        look_source_project_id:
+          $ref: '#/components/schemas/LookSourceReference'
+      type: object
+      required:
+      - shot_id
+      - prompt
+      title: ShotFrameGenerateRequest
+      description: Request to generate a storyboard frame for a shot.
+    ShotVariationRequest:
+      properties:
+        project_id:
+          type: string
+          title: Project Id
+          default: default
+        source_shot_id:
+          type: string
+          title: Source Shot Id
+        scene_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Scene Id
+        name:
+          type: string
+          title: Name
+        prompt:
+          type: string
+          title: Prompt
+        negative_prompt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Negative Prompt
+        model_id:
+          type: string
+          title: Model Id
+          default: qwen_image_edit
+        width:
+          anyOf:
+          - type: integer
+            maximum: 4096
+            minimum: 256
+          - type: 'null'
+          title: Width
+        height:
+          anyOf:
+          - type: integer
+            maximum: 4096
+            minimum: 256
+          - type: 'null'
+          title: Height
+        seed:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+          title: Seed
+        denoise:
+          anyOf:
+          - type: number
+            maximum: 1
+            minimum: 0
+          - type: 'null'
+          title: Denoise
+        reference_image_paths:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Reference Image Paths
+        extra_params:
+          additionalProperties: true
+          type: object
+          title: Extra Params
+        shot_type:
+          $ref: '#/components/schemas/ShotType'
+          default: medium
+        look_source_project_id:
+          $ref: '#/components/schemas/LookSourceReference'
+      type: object
+      required:
+      - source_shot_id
+      - name
+      - prompt
+      title: ShotVariationRequest
+      description: Request to generate a variation of an existing shot frame.
+    ShotType:
+      type: string
+      enum:
+      - wide
+      - medium
+      - close_up
+      - extreme_close_up
+      - over_the_shoulder
+      - establishing
+      - subsequent
+      - insert
+      - pov
+      - aerial
+      - two_shot
+      title: ShotType
+    MultiAngleRequest:
+      properties:
+        source_image_path:
+          type: string
+          title: Source Image Path
+        angles:
+          items:
+            $ref: '#/components/schemas/CameraAnglePreset'
+          type: array
+          title: Angles
+        model_id:
+          type: string
+          title: Model Id
+          default: qwen_multiangle
+        method:
+          type: string
+          title: Method
+          description: qwen_multiangle or 3d_camera
+          default: qwen_multiangle
+        base_prompt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Base Prompt
+          description: Base prompt to prepend to angle prompts
+        depth_model:
+          type: string
+          title: Depth Model
+          default: depth_anything
+        width:
+          type: integer
+          title: Width
+          default: 1024
+        height:
+          type: integer
+          title: Height
+          default: 1024
+        seed:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Seed
+        reference_image_paths:
+          items:
+            type: string
+          type: array
+          title: Reference Image Paths
+          description: Additional reference images (character, location)
+        extra_params:
+          additionalProperties: true
+          type: object
+          title: Extra Params
+          description: Model-specific extra params (e.g. loras)
+        project_id:
+          $ref: '#/components/schemas/ProjectReference'
+        look_source_project_id:
+          $ref: '#/components/schemas/LookSourceReference'
+      type: object
+      required:
+      - source_image_path
+      title: MultiAngleRequest
+      description: Request to generate multiple camera angles from a reference frame.
+    CameraAnglePreset:
+      type: string
+      enum:
+      - front
+      - three_quarter_left
+      - three_quarter_right
+      - side_left
+      - side_right
+      - overhead
+      - low_angle
+      - high_angle
+      - back
+      - back_left
+      - back_right
+      - dutch_tilt
+      - close_up
+      - wide_shot
+      - medium_shot
+      title: CameraAnglePreset
+      description: Quick angle presets for multi-angle generation.
+    ShotVideoGenerateRequest:
+      properties:
+        project_id:
+          type: string
+          title: Project Id
+          default: default
+        shot_id:
+          type: string
+          title: Shot Id
+        prompt:
+          type: string
+          title: Prompt
+        negative_prompt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Negative Prompt
+        model_id:
+          type: string
+          title: Model Id
+          default: fal_seedance_2_5
+        mode:
+          type: string
+          title: Mode
+          description: t2v | i2v | r2v | ia2v
+          default: t2v
+        duration_seconds:
+          type: number
+          maximum: 30
+          minimum: 1
+          title: Duration Seconds
+          default: 5
+        seed:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Seed
+        first_frame_path:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: First Frame Path
+          description: Storyboard frame (start) — same-scene shot frame_image_path
+        last_frame_path:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Last Frame Path
+          description: Storyboard frame (end) — same-scene shot frame_image_path
+        reference_image_paths:
+          items:
+            type: string
+          type: array
+          title: Reference Image Paths
+        reference_video_path:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reference Video Path
+          description: Same-scene shot video_clip_path for motion lock
+        reference_audio_path:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reference Audio Path
+          description: Project audio library file for voice lock / IA2V lip-sync
+        camera_movement:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Camera Movement
+          description: Camera movement preset + intensity
+        aspect_ratio:
+          type: string
+          title: Aspect Ratio
+          default: '16:9'
+        soundscape:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Soundscape
+          description: Ambient/non-diegetic sound description for models with joint audio (e.g. H3)
+        music:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Music
+          description: Non-diegetic music description for models with joint audio
+        prompt_override:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Prompt Override
+          description: Manual override of the auto-compiled prompt
+        skip_continuity:
+          type: boolean
+          title: Skip Continuity
+          description: If True, do not auto-inject previous shot's last frame as first frame
+          default: false
+        extra_params:
+          additionalProperties: true
+          type: object
+          title: Extra Params
+          description: Model-specific extra params (e.g. enhance_prompt for LTX IA2V)
+        look_source_project_id:
+          $ref: '#/components/schemas/LookSourceReference'
+      type: object
+      required:
+      - shot_id
+      - prompt
+      title: ShotVideoGenerateRequest
+      description: 'Request to generate a video clip (take) for a shot.
+
+
+        Reference slots are all optional and model-aware:
+
+        - first_frame_path / last_frame_path: storyboard frames (same-scene shots)
+
+        - reference_image_paths: additional subject/scene/style lock images (r2v)
+
+        - reference_video_path: motion/camera lock video (r2v)
+
+        - reference_audio_path: voice lock audio (r2v/ia2v, e.g. MiniMax H3 or LTX IA2V)'
+    LongTakeRequest:
+      properties:
+        project_id:
+          type: string
+          title: Project Id
+          default: default
+        shot_id:
+          type: string
+          title: Shot Id
+        prompt:
+          type: string
+          title: Prompt
+          description: 'Global prompt: scene context + overall action, prepended to every segment'
+        negative_prompt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Negative Prompt
+        model_id:
+          type: string
+          title: Model Id
+          description: Must support first+last frame (FLF2V)
+          default: ltx_video_2_3
+        keyframe_paths:
+          items:
+            type: string
+          type: array
+          title: Keyframe Paths
+          description: Ordered keyframe image paths. Use empty string for prompt-only keyframes.
+        keyframe_prompts:
+          items:
+            type: string
+          type: array
+          title: Keyframe Prompts
+          description: Per-keyframe action prompts. keyframe_prompts[i] describes what happens by keyframe i.
+        segment_duration:
+          type: number
+          minimum: 1
+          title: Segment Duration
+          description: Duration per segment in seconds. Capped by model's max duration.
+          default: 5
+        seed:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Seed
+        aspect_ratio:
+          type: string
+          title: Aspect Ratio
+          default: '16:9'
+        camera_movement:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Camera Movement
+          description: Camera movement preset applied to each segment
+        extra_params:
+          additionalProperties: true
+          type: object
+          title: Extra Params
+          description: Model-specific extra params (e.g. steps, cfg)
+        skip_continuity:
+          type: boolean
+          title: Skip Continuity
+          default: false
+        reference_image_paths:
+          items:
+            type: string
+          type: array
+          title: Reference Image Paths
+          description: Additional reference images (subject/scene/style lock) passed to every segment
+        look_source_project_id:
+          $ref: '#/components/schemas/LookSourceReference'
+      type: object
+      required:
+      - shot_id
+      - prompt
+      title: LongTakeRequest
+      description: 'Request to generate a long take via keyframe interpolation.
+
+
+        Multiple keyframes are interpolated pairwise using FLF2V,
+
+        then stitched together with ffmpeg into a single continuous video.
+
+
+        Each keyframe can be defined by an image, a prompt, or both:
+
+        - Image only: FLF2V interpolates between the images
+
+        - Prompt only: An image is generated via T2I from the prompt, then FLF2V
+
+        - Both: FLF2V uses the image, prompt enriches the segment description
+
+
+        Per-keyframe prompts follow the MiniMax H3 Director Chain pattern:
+
+        - `prompt` is the global prompt (scene context, overall action)
+
+        - `keyframe_prompts[i]` describes what happens *by* keyframe i
+
+        - Segment between KF[i] and KF[i+1] uses: global_prompt + keyframe_prompts[i+1]'
+    ApprovalRevision:
+      type: integer
+      minimum: 0
+      maximum: 9007199254740991
+    LookApprovalSync:
+      type: object
+      required:
+      - approval_revision
+      - look_text
+      - project_created_at
+      - legacy_instance_id
+      properties:
+        approval_revision:
+          $ref: '#/components/schemas/ApprovalRevision'
+        look_text:
+          type: string
+          minLength: 1
+        project_created_at:
+          type:
+          - string
+          - 'null'
+        legacy_instance_id:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+      oneOf:
+      - properties:
+          project_created_at:
+            type: string
+            minLength: 1
+          legacy_instance_id:
+            type: 'null'
+      - properties:
+          project_created_at:
+            type: 'null'
+          legacy_instance_id:
+            type: string
+            minLength: 1
+    LookApprovalAcknowledgement:
+      type: object
+      required:
+      - approval_revision
+      properties:
+        approval_revision:
+          $ref: '#/components/schemas/ApprovalRevision'
+  parameters:
+    ProjectQuery:
+      name: project_id
+      in: query
+      schema:
+        $ref: '#/components/schemas/ProjectReference'
+      example: test-film
+    LookSourceQuery:
+      name: look_source_project_id
+      in: query
+      schema:
+        $ref: '#/components/schemas/LookSourceReference'
+      example: test-film
+  responses:
+    InvalidGenerationRequest:
+      description: Existing request inputs or model selection are invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: generation.invalid_request
+            message: Select an available model and try again.
+            detail: Select an available model and try again.
+    ForeignLookSource:
+      description: Explicit foreign source is rejected before reading its approved look.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            unverified:
+              value:
+                code: generation.look_source_rejected
+                message: The look source cannot be used.
+                detail: The look source cannot be used.
+            verified:
+              description: Requires existing trusted access evidence. Current single-vault deployments use the
+                generic outcome.
+              value:
+                code: generation.look_source_rejected
+                message: Generation uses the current film’s approved look.
+                detail: Generation uses the current film’s approved look.
+    GenerationTargetNotFound:
+      description: The requested local job or film object could not be resolved.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: generation.not_found
+            message: The requested job or film object could not be found.
+            detail: The requested job or film object could not be found.
+    InvalidGenerationInput:
+      description: Invalid input or prompt preparation failed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            invalidInput:
+              value:
+                code: generation.invalid_request
+                message: Review the required generation inputs and try again.
+                detail: Review the required generation inputs and try again.
+            preparationFailed:
+              value:
+                code: generation.prompt_preparation_failed
+                message: The studio could not verify English instructions while preserving literal text. Review
+                detail: The studio could not verify English instructions while preserving literal text. Review
+                  the shot description and use Generate again.

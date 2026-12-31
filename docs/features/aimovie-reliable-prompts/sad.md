@@ -339,6 +339,14 @@ sequenceDiagram
     participant S as Service
     participant D as Data store (private approval)
     Note over Director,C: Precondition — Guided approval runs through the existing client gateway
+    opt First binding of an undated film
+        C-->>Director: Ask to confirm the film and journal association
+        Director->>C: Confirm the association
+        C->>S: Request the confirmed legacy binding
+        S->>D: Read or create a stable instance ID for the live film
+        S-->>C: Return the instance ID
+        C->>J: Save the instance ID with the confirmed journal binding
+    end
     alt Legacy record has unambiguous approved visual text
         C->>C: Reuse the exact approved visual text
     else New approval or legacy text needs confirmation
