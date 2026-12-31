@@ -183,6 +183,7 @@ class ShotVideoGenerateRequest(BaseModel):
     prompt_override: Optional[str] = Field(None, description="Manual override of the auto-compiled prompt")
     skip_continuity: bool = Field(default=False, description="If True, do not auto-inject previous shot's last frame as first frame")
     extra_params: Dict[str, Any] = Field(default_factory=dict, description="Model-specific extra params (e.g. enhance_prompt for LTX IA2V)")
+    look_source_project_id: Optional[str] = Field(None, description="Film whose look to use. Only the current film is accepted")
 
 
 class LongTakeRequest(BaseModel):

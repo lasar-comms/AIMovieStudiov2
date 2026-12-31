@@ -48,6 +48,18 @@ def preparation_failed(reason: str) -> StudioError:
     return StudioError(422, "generation.prompt_preparation_failed", f"Generation did not start. {reason}")
 
 
+def model_request(kind, **fields):
+    """Build a driver request. Its own validation error would repeat the film text."""
+    try:
+        return kind(**fields)
+    except ValidationError as error:
+        settings = sorted({str(item["loc"][0]) for item in error.errors() if item["loc"]})
+        raise StudioError(
+            422, "generation.invalid_request",
+            f"Generation did not start. Check these settings and try again: {', '.join(settings)}.",
+        ) from None
+
+
 def _library_names(vault: Path, project_id: str) -> set[str]:
     try:
         assets = json.loads((vault / project_id / "assets.json").read_text(encoding="utf-8"))

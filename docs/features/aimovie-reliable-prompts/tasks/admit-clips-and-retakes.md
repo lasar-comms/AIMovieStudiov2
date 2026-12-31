@@ -9,8 +9,8 @@ files_hint: ["backend/api/routes_shots.py", "backend/tests/test_clip_prompt_admi
 owner: "<TBD lead>"
 estimate: "6h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 dod: "Clip and retake route tests capture prepared motion with approved-style precedence and verify refusal, fresh retry and permitted no-look behavior."
 file: "docs/features/aimovie-reliable-prompts/tasks/admit-clips-and-retakes.md"
 ---

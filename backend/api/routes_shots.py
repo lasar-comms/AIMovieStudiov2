@@ -34,7 +34,7 @@ from core.schemas.camera import (
 )
 from core.drivers import get_image_driver, get_video_driver
 from core.drivers.base import VideoGenerationRequest, VideoGenerationMode, AspectRatio, GenerationStatus
-from core.logic.generation_preparation import FilmContext, film_context, prepare_generation
+from core.logic.generation_preparation import FilmContext, film_context, model_request, prepare_generation
 from core.studio_error import StudioError
 from core.logic.prompt_builder import build_prompt, parse_dialogue_tags, build_qwen_reference_prompt, character_name_matches
 
@@ -753,7 +753,8 @@ async def generate_shot_frame(req: ShotFrameGenerateRequest):
     if req.extra_params:
         extra_params.update(req.extra_params)
 
-    gen_req = ImageGenerationRequest(
+    gen_req = model_request(
+        ImageGenerationRequest,
         prompt=effective_prompt,
         negative_prompt=effective_negative,
         width=req.width,
@@ -1137,7 +1138,8 @@ async def generate_camera_angles(req: MultiAngleRequest):
             full_prompt = f"{req.base_prompt or ''} {angle_prompt}".strip()
 
             from core.drivers.base import ImageGenerationRequest
-            gen_req = ImageGenerationRequest(
+            gen_req = model_request(
+                ImageGenerationRequest,
                 prompt=full_prompt,
                 width=req.width,
                 height=req.height,
@@ -1280,6 +1282,7 @@ async def generate_shot_video(req: ShotVideoGenerateRequest):
     shot = _find_shot(req.project_id, req.shot_id)
     if not shot:
         raise HTTPException(status_code=404, detail="Shot not found")
+    film = await _film_of(req.project_id, req.look_source_project_id, shot.get("assets", []))
 
     # Auto-pass previous shot's last frame as first_frame for continuity
     # (only if user didn't explicitly provide one and didn't opt out)
@@ -1426,7 +1429,8 @@ async def generate_shot_video(req: ShotVideoGenerateRequest):
             effective_prompt = f"{prefix}. {effective_prompt}"
             print(f"[routes_shots] video: prompt prefix continuity — added {len(context_parts)} context elements")
 
-    gen_req = VideoGenerationRequest(
+    gen_req = model_request(
+        VideoGenerationRequest,
         prompt=effective_prompt,
         negative_prompt=req.negative_prompt,
         mode=mode,
@@ -1442,7 +1446,7 @@ async def generate_shot_video(req: ShotVideoGenerateRequest):
         extra_params=req.extra_params or {},
     )
 
-    response = await driver.generate(gen_req)
+    response = await (await prepare_generation(driver, gen_req, film)).submit()
 
     if response.status == GenerationStatus.FAILED:
         return response.model_dump()
@@ -1691,6 +1695,7 @@ async def generate_retake(
     model_id: str = "minimax_h3",
     seed: Optional[int] = None,
     extra_params: Optional[str] = None,
+    look_source_project_id: Optional[str] = None,
 ):
     """Regenerate a portion of a shot's video and splice it back.
 
@@ -1711,8 +1716,41 @@ async def generate_retake(
     driver = get_video_driver(model_id)
     if not driver:
         raise HTTPException(status_code=400, detail=f"Unknown video model: {model_id}")
+    film = await _film_of(project_id, look_source_project_id, shot.get("assets", []))
 
     shot_folder = _shot_dir(project_id, shot_id)
+
+    anchor_start_url = f"/assets/{project_id}/shots/{shot_id}/retake_anchor_start.png"
+    anchor_end_url = f"/assets/{project_id}/shots/{shot_id}/retake_anchor_end.png"
+
+    duration = end_seconds - start_seconds
+
+    # Parse extra_params (e.g. loras)
+    parsed_extra: dict = {}
+    if extra_params:
+        try:
+            parsed_extra = json.loads(extra_params)
+        except (json.JSONDecodeError, TypeError):
+            parsed_extra = {}
+
+    try:
+        ar = AspectRatio("16:9")
+    except ValueError:
+        ar = AspectRatio.LANDSCAPE_16_9
+
+    gen_req = model_request(
+        VideoGenerationRequest,
+        prompt=prompt,
+        mode=VideoGenerationMode.I2V,
+        duration_seconds=max(1.0, duration),
+        aspect_ratio=ar,
+        seed=seed,
+        first_frame_path=anchor_start_url,
+        last_frame_path=anchor_end_url,
+        extra_params=parsed_extra,
+    )
+
+    generation = await prepare_generation(driver, gen_req, film)
 
     # Extract anchor frames
     import subprocess
@@ -1736,36 +1774,7 @@ async def generate_retake(
         capture_output=True, text=True, timeout=15,
     )
 
-    anchor_start_url = f"/assets/{project_id}/shots/{shot_id}/retake_anchor_start.png"
-    anchor_end_url = f"/assets/{project_id}/shots/{shot_id}/retake_anchor_end.png"
-
-    duration = end_seconds - start_seconds
-
-    # Parse extra_params (e.g. loras)
-    parsed_extra: dict = {}
-    if extra_params:
-        try:
-            parsed_extra = json.loads(extra_params)
-        except (json.JSONDecodeError, TypeError):
-            parsed_extra = {}
-
-    try:
-        ar = AspectRatio("16:9")
-    except ValueError:
-        ar = AspectRatio.LANDSCAPE_16_9
-
-    gen_req = VideoGenerationRequest(
-        prompt=prompt,
-        mode=VideoGenerationMode.I2V,
-        duration_seconds=max(1.0, duration),
-        aspect_ratio=ar,
-        seed=seed,
-        first_frame_path=anchor_start_url,
-        last_frame_path=anchor_end_url,
-        extra_params=parsed_extra,
-    )
-
-    response = await driver.generate(gen_req)
+    response = await generation.submit()
 
     if response.status == GenerationStatus.FAILED:
         return response.model_dump()
