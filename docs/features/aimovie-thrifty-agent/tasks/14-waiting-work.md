@@ -9,8 +9,8 @@ files_hint: [".agents/skills/aimovie-cli/scripts/studio.cjs", ".agents/skills/ai
 owner: "neskor"
 estimate: "S"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T14 — Say how much is left when work waits for a model

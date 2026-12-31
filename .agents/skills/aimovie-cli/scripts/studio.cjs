@@ -395,6 +395,13 @@ function filmModel(data, kind) {
 const describesImages = (data) => data?.flow?.models?.some(({ kind, modelId }) =>
   kind === 'image_description' && modelId === captionModel) ?? false;
 
+// Where the download of a starter model stands, or null. This only reads, so its news stays for the look at the download.
+async function starterDownload(starter) {
+  if (!starter) return null;
+  const { modelDownload } = require('../../aimovie-start/scripts/setup.cjs');
+  return modelDownload(starter, { directory: journal.folder }).catch(() => null);
+}
+
 // Chooses the model of a generation. There is no default: without a choice the director is asked.
 async function workModel(name, kind, named, data) {
   const { engine, models } = await modelCatalogue();
@@ -414,7 +421,9 @@ async function workModel(name, kind, named, data) {
   if (model.local) {
     if (engine !== 'running') refuse('engine.not_responding', 'The generation engine does not answer', { modelId });
     const { installed, confirmed, starter, install } = model;
-    if (installed === 'no') refuse('model.not_installed', 'Files of this model are missing', { modelId, starter, install });
+    if (installed === 'no') {
+      refuse('model.not_installed', 'Files of this model are missing', { modelId, starter, install, download: await starterDownload(starter) });
+    }
     if (!confirmed && !flags['first-use-told']) {
       refuse('model.first_use', 'This model has produced nothing on this computer yet. Tell the director first', { modelId });
     }

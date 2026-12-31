@@ -278,7 +278,7 @@
         "tests/skills/models-in-work.test.cjs"
       ],
       "file": "docs/features/aimovie-thrifty-agent/tasks/14-waiting-work.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T15",

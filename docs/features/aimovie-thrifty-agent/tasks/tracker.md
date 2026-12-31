@@ -21,7 +21,7 @@
 | [T11](./11-download-status.md) | Show news, the next move, and the queue of downloads | app | neskor | M | T9 | done | COMMIT |
 | [T12](./12-download-start.md) | Start, queue, or resume a download under the consent already given | app | neskor | M | T10, T11 | done | COMMIT |
 | [T13](./13-directors-answer.md) | Carry out the director's answer about a download | app | neskor | M | T12 | done | COMMIT |
-| [T14](./14-waiting-work.md) | Say how much is left when work waits for a model | ports | neskor | S | T11 | todo | — |
+| [T14](./14-waiting-work.md) | Say how much is left when work waits for a model | ports | neskor | S | T11 | done | COMMIT |
 | [T15](./15-download-instructions.md) | Tell the agent when to speak about a download | docs | neskor | S | T13, T14 | todo | — |
 | [T16](./16-media-instructions.md) | Tell the agent which media it may use | docs | neskor | S | T7 | todo | — |
 | [T17](./17-live-run.md) | Try it live with two downloads and two agents | tests | neskor | M | T8, T15, T16 | todo | — |

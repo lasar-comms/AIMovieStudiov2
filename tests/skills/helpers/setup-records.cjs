@@ -57,9 +57,9 @@ const weights = { image: 'fake_image.safetensors', video: 'fake_video.safetensor
 
 // The agreement to download the file of a model. A number stands for one agreement and its download.
 function agreed(number, model = 'image', { used = false, folder = resolve('/models'), size = 2048,
-  source = 'https://example.test/fake_' + model } = {}) {
+  source = 'https://example.test/fake_' + model, name = weights[model] } = {}) {
   return { id: consentId(number), kind: 'download', at: timestamp, words: 'Download it',
-    items: [{ name: weights[model], size, source, destination: join(folder, weights[model]),
+    items: [{ name, size, source, destination: join(folder, name),
       ...(used ? { usedAt: timestamp } : {}) }] };
 }
 
@@ -70,12 +70,12 @@ function partial(consent, number, changes = {}) {
     partialPath: destination + '.aimovie-00000000-0000-4000-8000-' + String(number).padStart(12, '0') + '.part', ...changes };
 }
 
-// Downloads in the places of a record: {number, model, used, folder, size, source, file, ...own fields}.
+// Downloads in the places of a record: {number, model, used, folder, size, source, name, file, ...own fields}.
 // "file" changes the row of the file, and a download with "used" has none.
 function downloadsRecord({ current, waiting, givenUp = [], unreported = [], ...overrides }) {
   const consents = [];
-  const build = ({ number, model, used, folder, size, source, file, ...own }) => {
-    const consent = agreed(number, model, { used, folder, size, source });
+  const build = ({ number, model, used, folder, size, source, name, file, ...own }) => {
+    const consent = agreed(number, model, { used, folder, size, source, name });
     consents.push(consent);
     return { id: downloadId(number), consentId: consent.id, files: used ? [] : [partial(consent, number, file)], ...own };
   };
