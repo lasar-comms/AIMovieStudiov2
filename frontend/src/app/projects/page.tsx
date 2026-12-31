@@ -27,6 +27,7 @@ export default function ProjectsPage() {
   const [error, setError] = useState<string | null>(null); // loading the list
   const [createError, setCreateError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [openingId, setOpeningId] = useState<string | null>(null); // clicked, its page has not arrived yet
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
   const [newDesc, setNewDesc] = useState("");
@@ -215,12 +216,26 @@ export default function ProjectsPage() {
                 key={project.id}
                 className="group p-5 bg-studio-panel hover:bg-studio-panel/80 rounded-xl border border-studio-border hover:border-studio-accent/30 transition-all hover:translate-y-[-2px]"
               >
-                <Link href={`/project/${project.id}`} className="block">
+                <Link
+                  href={`/project/${project.id}`}
+                  onClick={(e) => {
+                    // With a modifier key the project opens in another tab or window and this page stays.
+                    if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) setOpeningId(project.id);
+                  }}
+                  className="block"
+                >
                   <div className="flex items-start justify-between mb-3">
                     <div className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-studio-accent/10">
                       <Film className="w-5 h-5 text-studio-accent" />
                     </div>
-                    <ArrowRight className="w-4 h-4 text-studio-muted opacity-0 group-hover:opacity-100 transition-opacity" />
+                    {openingId === project.id ? (
+                      <span role="status" className="flex items-center gap-1.5 text-xs text-studio-accent">
+                        <Loader2 aria-hidden className="w-4 h-4 animate-spin" />
+                        Opening…
+                      </span>
+                    ) : (
+                      <ArrowRight className="w-4 h-4 text-studio-muted opacity-0 group-hover:opacity-100 transition-opacity" />
+                    )}
                   </div>
                   <h3 className="text-sm font-semibold mb-1 truncate">{project.name}</h3>
                   {project.description && (
