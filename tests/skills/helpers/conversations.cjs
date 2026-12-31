@@ -1,3 +1,4 @@
+const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { mkdir, utimes, writeFile } = require('node:fs/promises');
 const { join } = require('node:path');
@@ -35,7 +36,11 @@ async function mediaStudio(t, { journals = [forest, river], ...options } = {}) {
   };
   const env = { ...process.env, AIMOVIE_ROOT: studio.root, AIMOVIE_PROGRESS_DIR: '' };
   const state = (...args) => runProcess([media, ...args], env);
-  return { ...studio, outside, notes, note, env, state };
+  // Runs functions of the module as the hook does, with the folders of this studio.
+  const inHook = (code, input) => JSON.parse(execFileSync(process.execPath, ['-e', 'const media = require('
+    + JSON.stringify(media) + ');const input = ' + JSON.stringify(input ?? null) + ';console.log(JSON.stringify((' + code + ') ?? null))'],
+  { env, encoding: 'utf8' }));
+  return { ...studio, outside, notes, note, env, state, inHook };
 }
 
 module.exports = { ago, film, forest, material, mediaStudio, noteName, river, sessionId, start, words };

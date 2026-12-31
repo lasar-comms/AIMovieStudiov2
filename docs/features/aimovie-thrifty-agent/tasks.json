@@ -97,7 +97,7 @@
         "tests/skills/media-rules.test.cjs"
       ],
       "file": "docs/features/aimovie-thrifty-agent/tasks/05-boundary-rules.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T6",

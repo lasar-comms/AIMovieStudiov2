@@ -39,19 +39,19 @@ function isInside(folder, file) {
   return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
 }
 
-function askGit(...args) {
+function askGit(args, timeout = 15000) {
   // A program that git itself started may point it at another repository.
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
   return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', env: { ...env, GIT_OPTIONAL_LOCKS: '0' },
-    maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000, windowsHide: true });
+    maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'], timeout, windowsHide: true });
 }
 
 // Whether the repository would track a new file there. null means that git did not answer.
-function wouldTrack(file) {
+function wouldTrack(file, timeout) {
   const target = realPath(file);
   if (!isInside(root, target)) return false;
   try {
-    askGit('check-ignore', '-q', '--', target);
+    askGit(['check-ignore', '-q', '--', target], timeout);
     return false;
   } catch (error) {
     return error.status === 1 ? true : null;
@@ -243,7 +243,7 @@ function fileKind(file) {
 function misplacedFiles() {
   let listed;
   try {
-    listed = askGit('ls-files', '--others', '--exclude-standard', '-z').split('\0').filter(Boolean);
+    listed = askGit(['ls-files', '--others', '--exclude-standard', '-z']).split('\0').filter(Boolean);
   } catch {
     return null;
   }
@@ -347,4 +347,4 @@ async function leaveFiles(input) {
   return { left: files };
 }
 
-module.exports = { findFiles, leaveFiles, moveFiles, outputFile, outputNeedsFilm, realPath, rememberFile, removeFolder, root, saveFile, showFolder };
+module.exports = { fileKind, findFiles, leaveFiles, moveFiles, outputFile, outputNeedsFilm, realPath, rememberFile, removeFolder, root, saveFile, showFolder, wouldTrack };

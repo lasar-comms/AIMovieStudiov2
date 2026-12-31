@@ -7,7 +7,7 @@
 const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { root } = require('./files.cjs');
+const { fileKind, realPath, root, wouldTrack } = require('./files.cjs');
 const { JournalError, check, folder: progressFolder, journalFile, keyPattern, read, text } = require('./journal.cjs');
 
 const notesFolder = path.join(progressFolder, 'conversations');
@@ -17,6 +17,8 @@ const statementLifetime = 10 * 60 * 1000;
 const assetsFolder = path.join(root, 'backend', 'assets');
 // The studio's shared folder of results. It belongs to no film.
 const sharedFolder = 'generated';
+// A check may take one second in all, so git gets only a part of it.
+const gitTimeout = 500;
 
 const isProjectId = (value) => text(value) && !/[/\\\0]|^\.{1,2}$/.test(value) && value.toLowerCase() !== sharedFolder;
 const isFullPath = (value) => text(value) && (path.posix.isAbsolute(value) || path.win32.isAbsolute(value));
@@ -168,7 +170,8 @@ function whatIsOpen(lines, films = savedFilms()) {
   const material = new Map();
   for (const line of lines.filter(({ type }) => type === 'material')) {
     if (line.path) {
-      if (fs.existsSync(line.path)) material.set(line.path, { path: line.path, type: isFolder(line.path) ? 'folder' : 'file' });
+      const place = realPlace(line.path);
+      if (place) material.set(line.path, { path: line.path, type: isFolder(place) ? 'folder' : 'file' });
       continue;
     }
     const other = namedFilm(line, films);
@@ -176,6 +179,142 @@ function whatIsOpen(lines, films = savedFilms()) {
   }
   return { startedAt: starts[0] ?? null,
     open: { film: film && { ...shownFilm(film), places: placesOf(film) }, material: [...material.values()] } };
+}
+
+const isMedia = (file) => ['image', 'video', 'sound'].includes(fileKind(file));
+
+// The local spelling of a path from any shell: C:\film, /c/film in Git Bash, and /mnt/c/film in WSL.
+function localPath(file) {
+  if (process.platform === 'win32') return file.replace(/^\/(?:(?:mnt|cygdrive)\/)?([a-z])(?=\/|$)/i, '$1:');
+  if (fs.existsSync(file)) return file;
+  return file.replace(/\\/g, '/').replace(/^(?:[a-z]:|\/(?:mnt|cygdrive)\/[a-z](?=\/)|\/[a-z](?=\/))/i, '') || '/';
+}
+
+// The place that a path really leads to, or null if there is nothing.
+function realPlace(file) {
+  try {
+    return fs.realpathSync.native(localPath(file));
+  } catch {
+    return null;
+  }
+}
+
+// The same for a folder or file of the studio that may not exist yet.
+function placeOf(file) {
+  try {
+    return realPath(file);
+  } catch {
+    return path.resolve(file);
+  }
+}
+
+// Upper and lower case count as equal, and so do the two ways to write a letter with an accent.
+const comparable = (file) => file.normalize('NFC').toLowerCase();
+
+function liesIn(folder, file) {
+  const relative = path.relative(comparable(folder), comparable(file));
+  return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
+}
+
+// A file system without a creation time gives the time of the last change.
+function creationTime(file) {
+  const { birthtimeMs, mtimeMs } = fs.statSync(file);
+  return birthtimeMs || mtimeMs;
+}
+
+const script = 'node ./.agents/skills/aimovie-guide/scripts/media.cjs';
+const quoted = (value) => '"' + value + '"';
+// Quotes a value for the command that a refusal names.
+const argument = (value) => quoted(value.replace(/(["$`])/g, '\\$1'));
+const nameOf = ({ name, projectId, key }) => quoted(name ?? projectId ?? key);
+
+// Judges files and searches by what a conversation has stated. An answer is null if nothing stands against the action,
+// {code, reason} if it is refused, and {unchecked: true} if git did not say whether the file is the studio's own.
+function boundary(lines, { films = savedFilms(), isOwn = (file) => wouldTrack(file, gitTimeout) } = {}) {
+  const { startedAt, open } = whatIsOpen(lines, films);
+  const provided = open.material.flatMap((entry) => entry.type === 'film' ? [] : realPlace(entry.path) ?? []);
+  const openFilms = [open.film, ...open.material.filter(({ type }) => type === 'film')].filter(Boolean);
+  const isOpenFilm = (film) => openFilms.some(({ key, projectId }) =>
+    (key && key === film.key) || (projectId && projectId === film.projectId));
+  // The two folders that hold one folder for each film.
+  const filmFolders = [
+    { base: placeOf(assetsFolder), isFilm: isProjectId, field: 'projectId' },
+    { base: placeOf(progressFolder), isFilm: (name) => keyPattern.test(name), field: 'key' },
+  ];
+
+  // The films that a place belongs to, each with the folder or the saved file that ties it to the film.
+  function owners(place) {
+    const saved = films.flatMap((film) => film.saved.map(placeOf).filter((file) => liesIn(file, place))
+      .map((file) => ({ film, tie: file, savedElsewhere: true })));
+    return [...saved, ...filmFolders.flatMap(({ base, isFilm, field }) => {
+      if (!liesIn(base, place)) return [];
+      const [name, ...rest] = path.relative(base, place).split(path.sep);
+      // A file beside the folders of the films belongs to none of them.
+      if (!isFilm(name) || (!rest.length && !isFolder(place))) return [];
+      const film = films.find((one) => one[field] === name) ?? { key: null, projectId: null, name: null, [field]: name };
+      return [{ film, tie: path.join(base, name) }];
+    })];
+  }
+
+  // A provided folder that merely contains the studio does not open the films in it.
+  const isProvided = (place, owner) => provided.some((given) => liesIn(given, place)
+    && (!owner || (owner.savedElsewhere ? !liesIn(given, root) : liesIn(owner.tie, given))));
+  const isMadeHere = (place) => startedAt !== null && creationTime(place) >= Date.parse(startedAt);
+  const isFilmOpen = (place, films) => films.some((owner) => isOpenFilm(owner.film) || isProvided(place, owner));
+
+  const holdsFilm = (folder) => filmFolders.some(({ base, isFilm }) => {
+    try {
+      return liesIn(folder, base) && fs.readdirSync(base).some(isFilm);
+    } catch {
+      return false;
+    }
+  });
+
+  function refusal(code, file, film, hint = '') {
+    const given = localPath(file);
+    const subject = (code === 'media.search_outside' ? 'This searches for media by type, and ' : '') + quoted(given);
+    const names = [open.film, ...open.material].filter(Boolean)
+      .map((entry) => entry.path ? quoted(entry.path) : 'the film ' + nameOf(entry));
+    const about = !film ? subject + ' is not among the media open in this conversation.' + (open.film ? '' : ' No film is stated in this conversation yet.')
+      : open.film ? subject + ' belongs to another film, ' + nameOf(film) + '.'
+        : subject + ' belongs to the film ' + nameOf(film) + ', and no film is stated in this conversation.';
+    const target = film && (film.key ? '--key ' + film.key : '--project ' + argument(film.projectId));
+    return { code, reason: [about,
+      'Open now: ' + (names.length ? [names.slice(0, -1).join(', '), names.at(-1)].filter(Boolean).join(' and ')
+        : 'only the studio\'s own files and what was made in this conversation') + '.',
+      hint, 'Use these, or ask the director for the material.',
+      film ? 'If the director works on that film now, state it: ' + script + ' film ' + target + '.' : '',
+      'Only if the director named this ' + (code === 'media.search_outside' ? 'folder' : 'file') + ', state it first: '
+        + script + ' material --path ' + argument(given) + ' --words "...".',
+      'Do not open it another way.'].filter(Boolean).join(' ') };
+  }
+
+  // Judges a file. What does not exist is not refused, because the action fails by itself.
+  function file(given) {
+    const place = realPlace(given);
+    if (!place || !isMedia(place) || isFolder(place)) return null;
+    const films = owners(place);
+    const refuse = (film) => refusal('media.outside_boundary', given, film);
+    if (films.length) return isFilmOpen(place, films) ? null : refuse(films[0].film);
+    if (isProvided(place) || isMadeHere(place)) return null;
+    const own = liesIn(root, place) ? isOwn(place) : false;
+    if (own === null) return { unchecked: true };
+    return own ? null : refuse();
+  }
+
+  // Judges a search for files by a media type, by the folder it starts from.
+  function search(given) {
+    const place = realPlace(given);
+    if (!place) return null;
+    const films = owners(place);
+    const inStudio = liesIn(root, place);
+    const refuse = (film) => refusal('media.search_outside', given, film,
+      inStudio && !film ? 'To find the studio\'s own files, search those that git knows: git ls-files.' : '');
+    if (films.length) return isFilmOpen(place, films) ? null : refuse(films[0].film);
+    return isProvided(place) || isMadeHere(place) || (inStudio && !holdsFilm(place)) ? null : refuse();
+  }
+
+  return { file, search };
 }
 
 function requireReadable(target, file) {
@@ -225,7 +364,7 @@ function state(args) {
   return { statement: statement.type, noted: lines !== null, open: lines && whatIsOpen(lines).open };
 }
 
-module.exports = { noteLine, readNote, readStatement, removeOldNotes, whatIsOpen };
+module.exports = { boundary, isMedia, localPath, noteLine, readNote, readStatement, removeOldNotes, whatIsOpen };
 
 if (require.main === module) {
   try {

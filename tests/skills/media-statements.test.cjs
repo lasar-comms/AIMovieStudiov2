@@ -1,5 +1,4 @@
 const assert = require('node:assert/strict');
-const { spawnSync } = require('node:child_process');
 const { existsSync, readdirSync } = require('node:fs');
 const { chmod, readFile, stat, symlink } = require('node:fs/promises');
 const path = require('node:path');
@@ -21,14 +20,6 @@ async function fails(studio, code, ...args) {
   assert.equal(reply.error?.code, code, reply.stderr || reply.stdout);
   assert.equal(reply.code, 1);
   return reply.error.details;
-}
-
-// Runs functions of the module as the hook does, in a studio of its own.
-function inHook(studio, code) {
-  const run = spawnSync(process.execPath, ['-e', 'const media = require(' + JSON.stringify(script) + ');'
-    + 'console.log(JSON.stringify((' + code + ') ?? null))'], { env: studio.env, encoding: 'utf8' });
-  assert.equal(run.status, 0, run.stderr);
-  return JSON.parse(run.stdout);
 }
 
 const placesOf = (studio, { key, projectId }, ...saved) =>
@@ -103,7 +94,7 @@ test('what is missing or cannot be read is named with its reason and opens nothi
   assert.deepEqual(await fails(studio, 'media.not_found', 'film', '--project', 'gone'), { projectId: 'gone', reason: 'missing' });
   const key = 'project-' + '0'.repeat(64);
   assert.deepEqual(await fails(studio, 'media.not_found', 'film', '--key', key), { key, reason: 'missing' });
-  assert.deepEqual(inHook(studio, 'media.whatIsOpen(media.readNote(' + JSON.stringify(sessionId) + '))').open, { film: null, material: [] });
+  assert.deepEqual(studio.inHook('media.whatIsOpen(media.readNote(' + JSON.stringify(sessionId) + '))').open, { film: null, material: [] });
   await studio.put('AIMovieProgress/' + river.key + '/film.json', '{');
   await fails(studio, 'journal.damaged', 'film', '--key', river.key);
   if (process.platform === 'win32' || process.getuid() === 0) return;
@@ -137,15 +128,15 @@ test('a damaged line is skipped, and the earliest start counts', async (t) => {
   const studio = await mediaStudio(t);
   const first = ago(50);
   await studio.note([start(ago(20)), '{"type":"film","key"', '[]', { type: 'film', at: ago(3) }, film({ key: forest.key }), start(first)]);
-  const { open, startedAt } = inHook(studio, 'media.whatIsOpen(media.readNote(' + JSON.stringify(sessionId) + '))');
+  const { open, startedAt } = studio.inHook('media.whatIsOpen(media.readNote(' + JSON.stringify(sessionId) + '))');
   assert.deepEqual([open.film.name, startedAt], ['Night Forest', first]);
 });
 
 test('the hook adds lines to the note of its conversation, which only the user can read', async (t) => {
   const studio = await mediaStudio(t);
   const id = '../../outside';
-  inHook(studio, `media.noteLine(${JSON.stringify(id)}, { type: 'start' })`);
-  inHook(studio, `media.noteLine(${JSON.stringify(id)}, { type: 'film', key: ${JSON.stringify(forest.key)} })`);
+  studio.inHook(`media.noteLine(${JSON.stringify(id)}, { type: 'start' })`);
+  studio.inHook(`media.noteLine(${JSON.stringify(id)}, { type: 'film', key: ${JSON.stringify(forest.key)} })`);
   assert.deepEqual(readdirSync(studio.notes), [noteName(id)]);
   const file = path.join(studio.notes, noteName(id));
   const lines = (await readFile(file, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
@@ -162,6 +153,6 @@ test('notes unchanged for 30 days are removed, and nothing else is', async (t) =
   await studio.note([start()], { session: 'recent', days: 29 });
   await studio.note([start()], { name: 'my-notes.jsonl', days: 90 });
   await symlink(path.join(studio.root, 'README.md'), path.join(studio.notes, 'link'));
-  inHook(studio, 'media.removeOldNotes()');
+  studio.inHook('media.removeOldNotes()');
   assert.deepEqual(readdirSync(studio.notes).sort(), [noteName('recent'), 'link', 'my-notes.jsonl'].sort());
 });
