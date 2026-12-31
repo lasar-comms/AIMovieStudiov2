@@ -20,7 +20,7 @@ import httpx
 import fal_client
 
 from .base import (
-    VideoDriver, VideoGenerationRequest, VideoGenerationResponse,
+    HostedPromptDriver, VideoDriver, VideoGenerationRequest, VideoGenerationResponse,
     GenerationStatus, DriverCategory, DriverInfo, AspectRatio,
     VideoGenerationMode,
 )
@@ -50,7 +50,7 @@ FAL_CAMERA_PRESETS = {
 }
 
 
-class FalVideoDriver(VideoDriver):
+class FalVideoDriver(HostedPromptDriver, VideoDriver):
     """
     Cloud video generation driver via Fal.ai.
     

@@ -14,7 +14,7 @@ Driver Types:
 from abc import ABC, abstractmethod
 from enum import Enum
 from typing import Optional, List, Dict, Any
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # =============================================================================
@@ -179,6 +179,15 @@ class VideoGenerationResponse(BaseModel):
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
 
+class PreparedPrompt(BaseModel):
+    """Model-facing instruction fields before or after shared prompt preparation."""
+
+    model_config = ConfigDict(frozen=True)
+
+    prompt: str = Field(min_length=1, max_length=4000)
+    negative_prompt: Optional[str] = Field(default=None, max_length=2000)
+
+
 class AudioGenerationRequest(BaseModel):
     """Request for audio generation (TTS, music, foley)."""
     text: str = Field(..., min_length=1, max_length=10000)
@@ -242,6 +251,28 @@ class DriverInfo(BaseModel):
 # =============================================================================
 # Abstract Base Classes
 # =============================================================================
+
+class HostedPromptDriver:
+    """Prepare hosted text and pass the authoritative fields to the existing submitter."""
+
+    async def prepare_prompt(
+        self, request: ImageGenerationRequest | VideoGenerationRequest
+    ) -> PreparedPrompt:
+        return PreparedPrompt(prompt=request.prompt, negative_prompt=request.negative_prompt)
+
+    async def generate_prepared(
+        self, request: ImageGenerationRequest | VideoGenerationRequest, prompt: PreparedPrompt
+    ) -> ImageGenerationResponse | VideoGenerationResponse:
+        extra = request.extra_params.copy()
+        extra.pop("prompt", None)
+        extra.pop("negative_prompt", None)
+        effective_request = request.model_copy(update={
+            "prompt": prompt.prompt,
+            "negative_prompt": prompt.negative_prompt,
+            "extra_params": extra,
+        })
+        return await self.generate(effective_request)
+
 
 class ImageDriver(ABC):
     """Abstract base class for image generation models."""
