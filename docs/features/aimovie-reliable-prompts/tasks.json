@@ -253,7 +253,7 @@
         "backend/tests/test_angle_prompt_admission.py"
       ],
       "file": "docs/features/aimovie-reliable-prompts/tasks/admit-camera-angle-batches.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T12",

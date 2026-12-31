@@ -9,8 +9,8 @@ files_hint: ["backend/api/routes_shots.py", "backend/core/schemas/camera.py", "b
 owner: "<TBD lead>"
 estimate: "5h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 dod: "Angle batch tests prove a failing later variant starts zero jobs and textless transformation keeps its existing result behavior."
 file: "docs/features/aimovie-reliable-prompts/tasks/admit-camera-angle-batches.md"
 ---

@@ -1094,6 +1094,13 @@ async def generate_shot_variation(req: ShotVariationRequest):
 # Camera Direction - Multi-Angle Generation
 # =============================================================================
 
+def _owner_of(asset_path: str) -> Optional[str]:
+    """Name the film that a served file belongs to."""
+    parts = asset_path.split("/")
+    owner = parts[2] if len(parts) > 3 and parts[:2] == ["", "assets"] else ""
+    return owner if owner and not owner.startswith(".") and (VAULT_DIR / owner).is_dir() else None
+
+
 @router.post("/angles")
 async def generate_camera_angles(req: MultiAngleRequest):
     """Generate multiple camera angles from a reference frame.
@@ -1102,6 +1109,12 @@ async def generate_camera_angles(req: MultiAngleRequest):
     - qwen_multiangle: Uses Qwen Image Edit + Multiple-Angles-LoRA with <sks> prompt format
     - 3d_camera: Uses depth-based 3D camera reconstruction
     """
+    owner = _owner_of(req.source_image_path)
+    if owner is None:
+        film = await film_context(VAULT_DIR, req.project_id, req.look_source_project_id)
+    else:
+        film = await _film_of(owner, req.look_source_project_id, [], req.project_id)
+
     if req.method == "qwen_multiangle":
         # Use ComfyImageDriver with qwen_multiangle workflow
         # Each angle gets its own <sks> prompt appended to base_prompt
@@ -1117,6 +1130,8 @@ async def generate_camera_angles(req: MultiAngleRequest):
         parent_job_id = str(_uuid.uuid4())
         sub_jobs = []
 
+        # Prepare every angle first, so that a refused one starts nothing.
+        prepared = []
         for angle in req.angles:
             angle_prompt = QWEN_MULTIANGLE_PROMPTS.get(angle, "")
             full_prompt = f"{req.base_prompt or ''} {angle_prompt}".strip()
@@ -1129,7 +1144,10 @@ async def generate_camera_angles(req: MultiAngleRequest):
                 seed=req.seed,
                 reference_image_paths=ref_paths,
             )
-            response = await driver.generate(gen_req)
+            prepared.append((angle, await prepare_generation(driver, gen_req, film)))
+
+        for angle, generation in prepared:
+            response = await generation.submit()
             sub_jobs.append({
                 "sub_job_id": response.job_id,
                 "angle": angle.value,

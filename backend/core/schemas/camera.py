@@ -120,6 +120,8 @@ class MultiAngleRequest(BaseModel):
     seed: Optional[int] = None
     reference_image_paths: List[str] = Field(default_factory=list, description="Additional reference images (character, location)")
     extra_params: Dict[str, Any] = Field(default_factory=dict, description="Model-specific extra params (e.g. loras)")
+    project_id: Optional[str] = Field(default=None, description="Film of the source image. It must match the image when given")
+    look_source_project_id: Optional[str] = Field(default=None, description="Film whose look to use. Only the current film is accepted")
 
 
 class CameraDirectionResponse(BaseModel):
