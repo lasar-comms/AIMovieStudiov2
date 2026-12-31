@@ -9,8 +9,8 @@ files_hint: [".agents/skills/aimovie-guide/SKILL.md", ".agents/skills/aimovie-gu
 owner: "neskor"
 estimate: "S"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T16 — Tell the agent which media it may use

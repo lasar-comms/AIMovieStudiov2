@@ -7,7 +7,7 @@
 | Situation | Commands |
 | --- | --- |
 | First launch | `setup.cjs status`, open the studio, `setup.cjs check`, `films`, `project` |
-| Later launch | `setup.cjs status`, `films`, `review`, `files find`, `setup.cjs download status` |
+| Later launch | `setup.cjs status`, `films`, `media.cjs film`, `review`, `files find`, `setup.cjs download status` |
 | New film | `project` with `{"name":"Night Forest","description":"A fox crosses a river at night"}` |
 | Idea and plan | `approve-idea`, `models`, `draft`, `approve` |
 | A scene needs no references | The director confirms it: `no-references` |
@@ -22,6 +22,8 @@
 | Download broke off | `setup.cjs download status`, then as `next` says `setup.cjs download start`, or a question and `download resume` or `download give-up` |
 | The director wants the second model first | `setup.cjs download stop`, then `download give-up` with the ID of the first |
 | The director returns to a given-up download | `setup.cjs download status`, then `download resume` with its ID from `givenUp` |
+| The director names a file or folder | `media.cjs material`, use it, save what the film needs with the film |
+| The director moves on to another film | `media.cjs film` with the other film |
 | Finished film | `export check`, settle or leave out scenes, `accept-losses` if needed, `export film` |
 | Project was deleted | `review` with the `key`, then `project` with the `key` |
 

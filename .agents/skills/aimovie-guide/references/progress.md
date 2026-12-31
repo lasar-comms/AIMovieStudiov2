@@ -57,3 +57,26 @@ When the director deletes a project in the studio window, they can choose to del
 After saving, give the director a link to the saved item. Use the full path in `file` after `files save`, the file itself if you wrote it into `filesFolder`, or the returned media URL for images, clips, and sounds. Use the studio's address to make relative media URLs clickable.
 
 Ask before moving anything that `files find` names, because it may belong to someone's work on the studio. If `film` is null, ask which film it belongs to. Without an answer, move nothing and ask again next time.
+
+With `files save` to an asked place, and with `studio.cjs` exports and downloads to a place outside the film folder, the output has `remembered`. With `true` the journal knows the place, so the file belongs to the film in later conversations too, and `key` and `revision` are new. With `false` the file is saved, but say that the director will have to name the file again in a later conversation. `null` means that it lies in the film folder.
+
+## The media of this conversation
+
+An agent may open images, video, and sound of the current film, what the director provided, the studio's own files, and what it made in this conversation. Everything else stays closed. State what is open with these commands:
+
+| Command | Use |
+| --- | --- |
+| `node ./.agents/skills/aimovie-guide/scripts/media.cjs film --key KEY` | The current film, by its journal |
+| `node ./.agents/skills/aimovie-guide/scripts/media.cjs film --project ID` | A film without a journal |
+| `node ./.agents/skills/aimovie-guide/scripts/media.cjs material --path PATH --words "..."` | A file or folder that the director attached or named, anywhere on the computer. `PATH` is a full path, or `/assets/...` for one item of another film |
+| `node ./.agents/skills/aimovie-guide/scripts/media.cjs material --key KEY --words "..."` | Another whole film that the director named as a source |
+| `node ./.agents/skills/aimovie-guide/scripts/media.cjs material --project ID --words "..."` | The same for a film without a journal |
+
+- Run a statement as an action of its own and wait for its answer. It counts from the next action on.
+- Write every value out in full, because the check does not know a variable that was set earlier. `words` hold what the director said about this file or folder.
+- State what the director attached or named without a further question. A folder covers the media inside it and nothing beside it.
+- A statement for another film replaces the current film. Material adds up and stays open until the conversation ends.
+- Save what the film needs with the film, so that it is the project's own in later conversations.
+- When the director asks you to search the internet, a file downloaded in this conversation is open and needs no statement.
+- For work on the studio itself, state no film. State media that the maintainer names as material.
+- `open` in the answer shows what is open now. If `noted` is `false`, repeat the statement once. If it stays `false`, the check does not run here: tell the director once, in Codex with the advice to review the hooks with `/hooks`, and keep to these limits yourself.

@@ -85,6 +85,16 @@ When work waits for a model with `model.not_installed`, `download` says how it s
 
 Codes about models are in [models and configuration](references/api.md#models-and-configuration), and those about unfinished scenes in the [export workflow](references/editor.md#export).
 
+### Media that is not open
+
+An agent uses only the media of the current film, what the director provided, and [what else is open](../aimovie-guide/references/progress.md#the-media-of-this-conversation). A check refuses other media before the action. Never try another way to the same file, such as another tool, a copy, a link, or a script. If you see that the check missed something, the limits still hold.
+
+| Code | Next action |
+| --- | --- |
+| `media.outside_boundary` | Use the film's media, or ask the director for the material. If the director has already named this file or folder in their own words, state it with `media.cjs material` and repeat the action |
+| `media.search_outside` | The same for a search. For the studio's own files, search what Git knows with `git ls-files` |
+| `media.not_found` | Say which film, file, or folder could not be opened and why, from `reason`, and ask for the right one. Do not look for similar files elsewhere |
+
 ## Storyboard frames and clips
 
 - Before creating shots or generating their frames or clips, read [from storyboard to studio](../aimovie-director/references/studio.md). It covers presets whose framing differs from their label, the establishing frame, and `first_frame_path` for a cut to a new angle. Do this for a direct request too.

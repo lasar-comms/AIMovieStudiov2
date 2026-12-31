@@ -32,7 +32,7 @@ Contents: [Projects and screenplays](#projects-and-screenplays) · [Library](#li
 | `save_image_from_url` | query.image_url | |
 | `save_generated_image` | body.image_url, name, asset_type, prompt, optional asset_id | Replacing an existing asset image requires recorded consent. Stored without a new description, as above. |
 
-`download --out C:/work/picture.png` with `{"url":"/assets/P/images/picture.png"}` copies a file from local storage and returns its actual path in `file`. If Git would track the requested file, the copy goes to the film's working folder. An existing file is kept.
+`download --out C:/work/picture.png` with `{"url":"/assets/P/images/picture.png"}` copies a file from local storage and returns its actual path in `file`. If Git would track the requested file, the copy goes to the film's working folder. An existing file is kept. `remembered` says whether the film's journal knows a place outside the film folder. With `false`, say that the director will have to name the file again in a later conversation.
 
 ## Scenes and storyboards
 
