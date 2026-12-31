@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react";
 import {
+  generationError,
   type ShotResponse, updateShot,
   generateCameraAngles, checkAnglesStatus,
   saveImageFromUrl,
@@ -26,6 +27,8 @@ export function MultiAnglePanel({ shot, projectId, prompt, onRefresh }: MultiAng
   const [selectedAngles, setSelectedAngles] = useState<string[]>([]);
   const poll = useGenerationPolling();
   const submissionRef = useRef(false);
+  // The panel stays open while the director looks at other shots, so feedback names its owner.
+  const [errorShotId, setErrorShotId] = useState(shot.id);
   const [submitting, setSubmitting] = useState(false);
   const busy = submitting || poll.isRunning;
 
@@ -35,12 +38,13 @@ export function MultiAnglePanel({ shot, projectId, prompt, onRefresh }: MultiAng
     if (submissionRef.current || busy || !shot.frame_image_path || selectedAngles.length === 0) return;
     submissionRef.current = true;
     setSubmitting(true);
+    setErrorShotId(shot.id);
     poll.setError(null);
     const boundRefPaths = (shot.assets || []).map((a: any) => a.image_path).filter(Boolean);
 
     try {
       const resp = await generateCameraAngles(
-        shot.frame_image_path, selectedAngles, 1024, 1024, undefined, "qwen_multiangle", prompt, boundRefPaths
+        projectId, shot.frame_image_path, selectedAngles, 1024, 1024, undefined, "qwen_multiangle", prompt, boundRefPaths
       );
       if (resp.status === "failed") {
         poll.setError(resp.error_message || "Camera-angle generation failed");
@@ -106,7 +110,7 @@ export function MultiAnglePanel({ shot, projectId, prompt, onRefresh }: MultiAng
         { intervalMs: 3000, jobId: resp.job_id || "multi_angle" }
       );
     } catch (err) {
-      poll.setError(err instanceof Error ? err.message : "Failed");
+      poll.setError(generationError(err, "Generate Angles"));
     } finally {
       submissionRef.current = false;
       setSubmitting(false);
@@ -151,7 +155,7 @@ export function MultiAnglePanel({ shot, projectId, prompt, onRefresh }: MultiAng
             {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}
             {busy ? (poll.status || "Working…") : `Generate ${selectedAngles.length} Angle${selectedAngles.length !== 1 ? "s" : ""}`}
           </button>
-          {poll.error && <p className="mt-2 text-[11px] text-studio-danger bg-studio-danger/10 p-1.5 rounded">{poll.error}</p>}
+          {poll.error && errorShotId === shot.id && <p role="alert" className="mt-2 text-[11px] text-studio-danger bg-studio-danger/10 p-1.5 rounded">{poll.error}</p>}
         </div>
       )}
 

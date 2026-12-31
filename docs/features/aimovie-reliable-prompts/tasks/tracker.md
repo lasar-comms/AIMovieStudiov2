@@ -19,8 +19,8 @@ The implement stage updates **Status** and **Step** as tasks progress. Status va
 | T13 | [Prepare generic image and video submissions](./admit-generic-generation.md) | ports | TBD lead | 7h | T6, T7 | done | COMMIT |
 | T14 | [Freeze every long-take segment and prompt-only keyframe](./preflight-long-take-units.md) | ports | TBD lead | 8h | T11, T12 | done | COMMIT |
 | T15 | [Advance long takes using frozen inputs and attempt claims](./dispatch-frozen-long-take-units.md) | app | TBD lead | 8h | T14 | done | COMMIT |
-| T16 | [Show actionable generation feedback in the storyboard](./show-storyboard-preparation-feedback.md) | ui | TBD lead | 7h | T11 | todo | — |
-| T17 | [Show actionable generation feedback in the clip workspace](./show-clip-preparation-feedback.md) | ui | TBD lead | 6h | T13, T15, T16 | todo | — |
+| T16 | [Show actionable generation feedback in the storyboard](./show-storyboard-preparation-feedback.md) | ui | TBD lead | 7h | T11 | done | COMMIT |
+| T17 | [Show actionable generation feedback in the clip workspace](./show-clip-preparation-feedback.md) | ui | TBD lead | 6h | T13, T15, T16 | done | COMMIT |
 | T18 | [Forward film context and recovery through CLI generation](./forward-cli-generation-context.md) | ports | TBD lead | 7h | T9, T11, T13, T15 | todo | — |
 | T19 | [Verify release coverage at model and client boundaries](./verify-model-bound-generation-coverage.md) | tests | TBD lead | 8h | T17, T18 | todo | — |
 

@@ -16,6 +16,16 @@ import type {
   TimelineState,
 } from "./api";
 
+export interface ActiveVideoJob {
+  job_id: string;
+  model_id: string;
+  shot_id: string;
+  /** What the result of a clip without a selected shot is titled with. */
+  prompt: string;
+  is_freestyle: boolean;
+  is_long_take: boolean;
+}
+
 interface StudioState {
   // Data
   assets: AssetResponse[];
@@ -120,9 +130,9 @@ interface StudioState {
   // Rename clip
   renameClip: (trackType: "video" | "audio", clipId: string, name: string) => void;
 
-  // Active video job (persists across tab switches)
-  activeVideoJob: { job_id: string; model_id: string; shot_id: string; is_freestyle: boolean; is_long_take: boolean } | null;
-  setActiveVideoJob: (job: { job_id: string; model_id: string; shot_id: string; is_freestyle: boolean; is_long_take: boolean } | null) => void;
+  // Active video job of each film (persists across tab and film switches)
+  activeVideoJobs: Record<string, ActiveVideoJob>;
+  setActiveVideoJob: (projectId: string, job: ActiveVideoJob | null) => void;
 
   // Active frame generation jobs (Shot tab — persists across tab switches, supports concurrent jobs)
   activeFrameJobs: { job_id: string; model_id: string; shot_id: string; on_complete: "refresh_shots" | "update_shot" | "refresh_composer" | null }[];
@@ -143,8 +153,11 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   assets: [],
   shots: [],
   scenes: [],
-  activeVideoJob: null,
-  setActiveVideoJob: (job) => set({ activeVideoJob: job }),
+  activeVideoJobs: {},
+  setActiveVideoJob: (projectId, job) => set((s) => {
+    const { [projectId]: _, ...others } = s.activeVideoJobs;
+    return { activeVideoJobs: job ? { ...others, [projectId]: job } : others };
+  }),
   activeFrameJobs: [],
   addActiveFrameJob: (job) => set((s) => ({ activeFrameJobs: [...s.activeFrameJobs, job] })),
   removeActiveFrameJob: (job_id) => set((s) => ({ activeFrameJobs: s.activeFrameJobs.filter((j) => j.job_id !== job_id) })),
@@ -854,3 +867,11 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       };
     }),
 }));
+
+/** Tells whether the film is still the open one. A late result must not replace another film's view. */
+export const isFilmOpen = (projectId: string) => useStudioStore.getState().timeline.projectId === projectId;
+
+/** Show the shots of a film, unless the director has opened another one meanwhile. */
+export function showFilmShots(projectId: string, shots: ShotResponse[]) {
+  if (isFilmOpen(projectId)) useStudioStore.getState().setShots(shots);
+}

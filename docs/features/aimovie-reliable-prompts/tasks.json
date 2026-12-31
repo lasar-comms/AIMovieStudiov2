@@ -376,7 +376,7 @@
         "frontend/src/lib/useGenerationPolling.ts"
       ],
       "file": "docs/features/aimovie-reliable-prompts/tasks/show-storyboard-preparation-feedback.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T17",
@@ -401,7 +401,7 @@
         "frontend/src/components/shots/RetakePanel.tsx"
       ],
       "file": "docs/features/aimovie-reliable-prompts/tasks/show-clip-preparation-feedback.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T18",

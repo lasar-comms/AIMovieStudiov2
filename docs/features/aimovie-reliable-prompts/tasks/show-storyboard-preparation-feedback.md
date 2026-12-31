@@ -9,8 +9,8 @@ files_hint: ["frontend/src/components/shots/ShotComposer.tsx", "frontend/src/com
 owner: "<TBD lead>"
 estimate: "7h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 dod: "The SCR-02 browser scenarios exercise preparation refusal, foreign-source feedback, fresh retry and result ownership for the initiating frame action."
 file: "docs/features/aimovie-reliable-prompts/tasks/show-storyboard-preparation-feedback.md"
 ---

@@ -1,6 +1,6 @@
 "use client";
 
-import { useStudioStore } from "@/lib/store";
+import { showFilmShots, useStudioStore } from "@/lib/store";
 import { ShotDetail } from "@/components/shots/ShotDetail";
 import { CameraDirector } from "@/components/camera/CameraDirector";
 import { DialoguePanel } from "@/components/timeline/DialoguePanel";
@@ -70,7 +70,7 @@ export function InspectorPanel({ projectId }: { projectId: string }) {
             onRefresh={async () => {
               const { fetchShots } = await import("@/lib/api");
               const fresh = await fetchShots(projectId);
-              useStudioStore.getState().setShots(fresh);
+              showFilmShots(projectId, fresh);
             }}
             onClose={() => setSelectedShotId(null)}
           />
@@ -81,7 +81,7 @@ export function InspectorPanel({ projectId }: { projectId: string }) {
             <p className="text-xs text-studio-muted">Select a shot from the storyboard</p>
           </div>
         )}
-        {activeInspector === "camera" && <CameraDirector projectId={projectId} />}
+        {activeInspector === "camera" && <CameraDirector key={projectId} projectId={projectId} />}
         {activeInspector === "audio" && <DialoguePanel projectId={projectId} />}
         {activeInspector === "generate" && <GenerationPanel projectId={projectId} />}
       </div>

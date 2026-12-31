@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo, memo, useCallback } from "react";
-import { useStudioStore } from "@/lib/store";
+import { type ActiveVideoJob, showFilmShots, useStudioStore } from "@/lib/store";
 import {
   generateShotVideo,
   checkShotVideoStatus,
@@ -23,6 +23,7 @@ import {
   type VideoTake,
   type DriverInfo,
   ApiError,
+  generationError,
 } from "@/lib/api";
 import { toast } from "@/lib/feedback";
 import { useDialog } from "@/lib/useDialog";
@@ -161,7 +162,6 @@ interface ModelCaps {
   supportsI2V: boolean;
   supportsR2V: boolean;
   supportsIA2V: boolean;
-  supportsPromptEnhance: boolean;
   supportsNegativePrompt: boolean;
   maxDuration: number;
 }
@@ -178,7 +178,6 @@ const DEFAULT_CAPS: ModelCaps = {
   supportsI2V: false,
   supportsR2V: false,
   supportsIA2V: false,
-  supportsPromptEnhance: false,
   supportsNegativePrompt: false,
   maxDuration: 10,
 };
@@ -200,7 +199,6 @@ function getModelCaps(driverId: string, drivers: DriverInfo[]): ModelCaps {
     supportsI2V: has("image_to_video"),
     supportsR2V: has("reference_to_video"),
     supportsIA2V: has("image_audio_to_video"),
-    supportsPromptEnhance: has("prompt_enhance"),
     supportsNegativePrompt: has("negative_prompt"),
     maxDuration: driver.max_duration_seconds ?? 10,
   };
@@ -216,7 +214,7 @@ export function CameraDirector({ projectId }: { projectId: string }) {
     scenes, videoDrivers, assets,
     addTimelineClip, addAudioTrack, setTimelineProjectId, timeline,
     setSelectedShotId,
-    activeVideoJob, setActiveVideoJob,
+    setActiveVideoJob,
     pendingRefVideoPath, setPendingRefVideoPath,
   } = useStudioStore();
 
@@ -245,7 +243,6 @@ export function CameraDirector({ projectId }: { projectId: string }) {
   const [refImagePaths, setRefImagePaths] = useState<string[]>([]);
   const [refVideoPath, setRefVideoPath] = useState<string | null>(null);
   const [refAudioPath, setRefAudioPath] = useState<string | null>(null);
-  const [enhancePrompt, setEnhancePrompt] = useState(false);
   const [skipContinuity, setSkipContinuity] = useState(false);
 
   // Advanced settings toggle
@@ -310,6 +307,8 @@ export function CameraDirector({ projectId }: { projectId: string }) {
   const pollRef = useRef<number | null>(null);
   const pollGenerationRef = useRef(0);
   const mountedRef = useRef(true);
+  // The shot made for a refused clip. The next attempt uses it instead of adding another one.
+  const refusedShotRef = useRef<{ id: string; sceneId: string | null } | null>(null);
   const firstFrameClearedRef = useRef(false);
   // Tracks which shot the last-frame auto-fill has been applied for (and
   // the value it filled), so a manual clear is never overridden and a stale
@@ -603,24 +602,43 @@ export function CameraDirector({ projectId }: { projectId: string }) {
     };
   }, []);
 
-  // Resume polling for an in-progress video job when component mounts
-  // (handles tab switches — the job persists in the global store)
-  useEffect(() => {
-    const job = useStudioStore.getState().activeVideoJob;
-    if (!job) return;
-
-    console.log(`[CameraDirector] resuming poll for video job ${job.job_id} (${job.is_long_take ? "long take" : "regular"})`);
-    setGenerating(true);
-    setStatus("Resuming video status check…");
-    startElapsedTimer();
-
-    const generation = ++pollGenerationRef.current;
+  /**
+   * Follow a job of this film until it ends. Polls run one after another, because the
+   * status endpoints save takes and start the next segment inside the poll.
+   */
+  const followVideoJob = (job: ActiveVideoJob, generation: number) => {
     const isCurrent = () => mountedRef.current && pollGenerationRef.current === generation
-      && useStudioStore.getState().activeVideoJob?.job_id === job.job_id;
+      && useStudioStore.getState().activeVideoJobs[projectId]?.job_id === job.job_id;
     let pollErrors = 0;
-    // Sequential polling (same pattern as the generate flows) — the status
-    // endpoints persist takes / advance the long-take state machine inside
-    // the poll, so overlapping polls must not run concurrently.
+
+    const finish = (message: string) => {
+      pollRef.current = null;
+      setStatus(message);
+      stopElapsedTimer();
+      setGenerating(false);
+      setLongTakeProgress(null);
+      setActiveVideoJob(projectId, null);
+    };
+    const fail = (reason: string) => {
+      const { selectedShotId: openShotId, shots: filmShots } = useStudioStore.getState();
+      const owner = job.is_freestyle || openShotId === job.shot_id ? null : filmShots.find((s) => s.id === job.shot_id);
+      setError(owner ? `“${owner.name}”: ${reason}` : reason);
+    };
+    const showResult = async (videoUrl: string) => {
+      let lastFramePath: string | undefined;
+      try {
+        const fresh = await fetchShots(projectId);
+        showFilmShots(projectId, fresh);
+        lastFramePath = fresh.find((s) => s.id === job.shot_id)?.last_frame_path || undefined;
+      } catch (e) {
+        console.error("Failed to refetch shots after a take:", e);
+      }
+      // A take of a shot appears in its gallery. One without a shot has no other place.
+      if (job.is_freestyle && mountedRef.current && pollGenerationRef.current === generation) {
+        setFreestyleResult({ videoUrl, prompt: job.prompt, lastFramePath, shotId: job.shot_id });
+      }
+    };
+
     const pollOnce = async (): Promise<void> => {
       if (!isCurrent()) return;
       try {
@@ -629,116 +647,68 @@ export function CameraDirector({ projectId }: { projectId: string }) {
           if (!isCurrent()) return;
           pollErrors = 0;
           setLongTakeProgress(st.progress);
-
-          if (st.status === "completed" && st.video_url) {
-            if (pollRef.current) window.clearTimeout(pollRef.current);
-            pollRef.current = null;
-            setStatus("Long take complete!");
-            stopElapsedTimer();
-            setGenerating(false);
-            setActiveVideoJob(null);
-
-            try {
-              const fresh = await fetchShots(projectId);
-              useStudioStore.getState().setShots(fresh);
-            } catch (e) {
-              console.error("Failed to refetch shots after long take:", e);
-            }
+          if ((st.status === "completed" || st.status === "partial_failure") && st.video_url) {
+            const partial = st.status === "partial_failure";
+            finish(partial ? "Long take saved in part." : "Long take complete!");
+            if (partial) fail(`Only part of the long take was saved. ${st.error ?? ""}`);
+            await showResult(st.video_url);
             return;
-          } else if (st.status === "partial_failure" && st.video_url) {
-            if (pollRef.current) window.clearTimeout(pollRef.current);
-            pollRef.current = null;
-            setError(`Partial failure: ${st.error}. Completed ${st.progress.current} of ${st.progress.total} segments.`);
-            setStatus("Long take completed with partial failure.");
-            stopElapsedTimer();
-            setGenerating(false);
-            setActiveVideoJob(null);
-            try {
-              const fresh = await fetchShots(projectId);
-              useStudioStore.getState().setShots(fresh);
-            } catch (e) { console.error("Failed to refetch shots:", e); }
+          }
+          if (st.status === "failed") {
+            finish("");
+            fail(st.error || "Long take generation failed");
             return;
-          } else if (st.status === "failed") {
-            if (pollRef.current) window.clearTimeout(pollRef.current);
-            pollRef.current = null;
-            setError(st.error || "Long take generation failed");
-            stopElapsedTimer();
-            setGenerating(false);
-            setActiveVideoJob(null);
-            return;
+          }
+          if (st.status === "stitching") {
+            setStatus("Stitching segments…");
+          } else if (st.status === "preparing") {
+            const t2i = st.t2i_progress;
+            setStatus(t2i ? `Generating keyframe images... (${t2i.current}/${t2i.total})` : "Preparing keyframe images…");
           } else {
-            setStatus(`Segment ${st.progress.current}/${st.progress.total}...`);
+            setStatus(`Generating segment ${st.progress.current}/${st.progress.total}...`);
           }
         } else {
           const st = await checkShotVideoStatus(job.job_id, job.model_id);
           if (!isCurrent()) return;
           pollErrors = 0;
-
           if (st.status === "completed" && st.video_url) {
-            if (pollRef.current) window.clearTimeout(pollRef.current);
-            pollRef.current = null;
-            setStatus("Take generated!");
-            stopElapsedTimer();
-            setGenerating(false);
-            setActiveVideoJob(null);
-
-            if (job.is_freestyle) {
-              let lastFrame: string | undefined;
-              try {
-                const allShots = await fetchShots(projectId);
-                useStudioStore.getState().setShots(allShots);
-                const scratchShot = allShots.find((s: any) => s.id === job.shot_id);
-                lastFrame = scratchShot?.last_frame_path || undefined;
-              } catch (e) {
-                console.error("Failed to fetch scratch shot for last frame:", e);
-              }
-              setFreestyleResult({
-                videoUrl: st.video_url,
-                prompt: "",
-                lastFramePath: lastFrame,
-                shotId: job.shot_id,
-              });
-            } else {
-              try {
-                const fresh = await fetchShots(projectId);
-                useStudioStore.getState().setShots(fresh);
-              } catch (e) {
-                console.error("Failed to refetch shots:", e);
-              }
-            }
+            finish("Take generated!");
+            await showResult(st.video_url);
             return;
-          } else if (st.status === "failed") {
-            if (pollRef.current) window.clearTimeout(pollRef.current);
-            pollRef.current = null;
-            setError(st.error_message || "Generation failed");
-            stopElapsedTimer();
-            setGenerating(false);
-            setActiveVideoJob(null);
-            return;
-          } else {
-            setStatus(`Status: ${st.status}...`);
           }
+          if (st.status === "failed") {
+            finish("");
+            fail(st.error_message || "Generation failed");
+            return;
+          }
+          setStatus(`Status: ${st.status}...`);
         }
       } catch (err) {
         if (!isCurrent()) return;
         pollErrors++;
-        console.error("Resume poll error:", err);
+        console.error("Poll error:", err);
         if (pollErrors >= 5) {
-          if (pollRef.current) window.clearTimeout(pollRef.current);
-          pollRef.current = null;
-          setError("Lost connection to backend while polling. The video may still be generating — refresh later.");
-          stopElapsedTimer();
-          setGenerating(false);
-          setActiveVideoJob(null);
+          finish("");
+          fail("Lost connection to backend while polling. The video may still be generating — refresh later.");
           return;
         }
       }
-      // Schedule the next poll only after this one completes (no overlap).
-      if (isCurrent()) {
-        pollRef.current = window.setTimeout(pollOnce, 3000);
-      }
+      if (isCurrent()) pollRef.current = window.setTimeout(pollOnce, 3000);
     };
     pollRef.current = window.setTimeout(pollOnce, 3000);
+  };
+
+  // Resume polling for an in-progress video job of this film when the component mounts
+  // (handles tab and film switches — the job persists in the global store)
+  useEffect(() => {
+    const job = useStudioStore.getState().activeVideoJobs[projectId];
+    if (!job) return;
+
+    setGenerating(true);
+    setStatus("Resuming video status check…");
+    startElapsedTimer();
+    const generation = ++pollGenerationRef.current;
+    followVideoJob(job, generation);
 
     return () => {
       if (pollGenerationRef.current !== generation) return;
@@ -746,6 +716,7 @@ export function CameraDirector({ projectId }: { projectId: string }) {
       if (pollRef.current !== null) window.clearTimeout(pollRef.current);
       pollRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Run once on mount
 
   // Camera movement hint for prompt augmentation
@@ -803,7 +774,7 @@ export function CameraDirector({ projectId }: { projectId: string }) {
       window.clearInterval(elapsedRef.current);
       elapsedRef.current = null;
     }
-    setActiveVideoJob(null);
+    setActiveVideoJob(projectId, null);
     setSelectedShotId(null);
     setMode("t2v");
     setPrompt("");
@@ -825,7 +796,6 @@ export function CameraDirector({ projectId }: { projectId: string }) {
     setRefImagePaths([]);
     setRefVideoPath(null);
     setRefAudioPath(null);
-    setEnhancePrompt(false);
     setSkipContinuity(false);
     setFreestyleResult(null);
     setError(null);
@@ -846,7 +816,7 @@ export function CameraDirector({ projectId }: { projectId: string }) {
     loadedPickersRef.current.clear();
   };
 
-  const handleLongTakeGenerate = async (effectiveShotId: string, generation: number) => {
+  const handleLongTakeGenerate = async (effectiveShotId: string, isFreestyle: boolean, generation: number) => {
     const isCurrent = () => mountedRef.current && pollGenerationRef.current === generation;
     // Filter out blank keyframes (no image AND no prompt)
     const validIndices = keyframePaths
@@ -902,132 +872,22 @@ export function CameraDirector({ projectId }: { projectId: string }) {
         return;
       }
 
-      setActiveVideoJob({
+      const job = {
         job_id: resp.job_id,
         model_id: selectedModelId,
         shot_id: effectiveShotId,
-        is_freestyle: false,
+        prompt: prompt.trim() || filteredPrompts.filter((p) => p.trim()).join(" → ") || "Long Take",
+        is_freestyle: isFreestyle,
         is_long_take: true,
-      });
-
+      };
+      refusedShotRef.current = null;
+      setActiveVideoJob(projectId, job);
       if (!isCurrent()) return;
       setStatus(`Generating segment 1/${totalSegments}...`);
-
-      // Sequential polling: the next poll is scheduled only after the previous
-      // one completes. The status endpoint advances a per-poll state machine
-      // (T2I generation, segment chaining), so overlapping polls would race it —
-      // duplicating segments and double-starting the next one. The activeVideoJob
-      // guard stops the chain if generation is reset or replaced mid-flight.
-      let pollErrors = 0;
-      const pollOnce = async (): Promise<void> => {
-        if (!isCurrent()) return;
-        try {
-          const st = await checkLongTakeStatus(resp.job_id);
-          if (!isCurrent()) return;
-          pollErrors = 0;
-          setLongTakeProgress(st.progress);
-
-          if (st.status === "completed" && st.video_url) {
-            if (pollRef.current) window.clearTimeout(pollRef.current);
-            pollRef.current = null;
-            setStatus("Long take complete!");
-            stopElapsedTimer();
-            setGenerating(false);
-            setLongTakeProgress(null);
-            setActiveVideoJob(null);
-
-            // Refresh store so takes gallery updates
-            try {
-              const fresh = await fetchShots(projectId);
-              useStudioStore.getState().setShots(fresh);
-            } catch (e) {
-              console.error("Failed to refetch shots after long take:", e);
-            }
-
-            // Show freestyle result only for freestyle shots;
-            // shot-bound takes appear in the takes gallery after store refresh
-            if (!selectedShot) {
-              const resultPrompt = prompt.trim() ||
-                keyframePrompts.filter((p) => p.trim()).join(" → ") ||
-                "Long Take";
-              setFreestyleResult({
-                videoUrl: st.video_url,
-                prompt: resultPrompt,
-                shotId: effectiveShotId,
-              });
-            }
-            return;
-          } else if (st.status === "partial_failure" && st.video_url) {
-            if (pollRef.current) window.clearTimeout(pollRef.current);
-            pollRef.current = null;
-            setError(`⚠️ Partial failure: ${st.error}. Completed ${st.progress.current} of ${st.progress.total} segments.`);
-            setStatus("Long take completed with partial failure.");
-            stopElapsedTimer();
-            setGenerating(false);
-            setLongTakeProgress(null);
-            setActiveVideoJob(null);
-
-            try {
-              const fresh = await fetchShots(projectId);
-              useStudioStore.getState().setShots(fresh);
-            } catch (e) {
-              console.error("Failed to refetch shots after partial long take:", e);
-            }
-            if (!selectedShot) {
-              const resultPrompt = prompt.trim() ||
-                keyframePrompts.filter((p) => p.trim()).join(" → ") ||
-                "Long Take (partial)";
-              setFreestyleResult({
-                videoUrl: st.video_url,
-                prompt: resultPrompt,
-                shotId: effectiveShotId,
-              });
-            }
-            return;
-          } else if (st.status === "failed") {
-            if (pollRef.current) window.clearTimeout(pollRef.current);
-            pollRef.current = null;
-            setError(st.error || "Long take generation failed");
-            stopElapsedTimer();
-            setGenerating(false);
-            setLongTakeProgress(null);
-            setActiveVideoJob(null);
-            return;
-          } else if (st.status === "stitching") {
-            setStatus("Stitching segments…");
-          } else if (st.status === "preparing") {
-            const t2i = st.t2i_progress;
-            setStatus(t2i
-              ? `Generating keyframe images... (${t2i.current}/${t2i.total})`
-              : "Preparing keyframe images…");
-          } else {
-            setStatus(`Generating segment ${st.progress.current}/${st.progress.total}...`);
-          }
-        } catch (e) {
-          if (!isCurrent()) return;
-          pollErrors++;
-          if (pollErrors >= 5) {
-            if (pollRef.current) {
-              window.clearTimeout(pollRef.current);
-              pollRef.current = null;
-            }
-            setError("Lost connection to backend while polling long take.");
-            stopElapsedTimer();
-            setGenerating(false);
-            setLongTakeProgress(null);
-            setActiveVideoJob(null);
-            return;
-          }
-        }
-        // Schedule the next poll only after this one completes (no overlap).
-        if (isCurrent() && useStudioStore.getState().activeVideoJob?.job_id === resp.job_id) {
-          pollRef.current = window.setTimeout(pollOnce, 3000);
-        }
-      };
-      pollRef.current = window.setTimeout(pollOnce, 3000);
+      followVideoJob(job, generation);
     } catch (err) {
       if (!isCurrent()) return;
-      setError(err instanceof Error ? err.message : "Failed to start long take");
+      setError(generationError(err, "Generate Long Take"));
       stopElapsedTimer();
       setGenerating(false);
       setLongTakeProgress(null);
@@ -1086,7 +946,9 @@ export function CameraDirector({ projectId }: { projectId: string }) {
     // If no scene, create a hidden freestyle shot.
     let effectiveShotId = selectedShot?.id;
     const isFreestyle = !effectiveShotId;
-    if (isFreestyle) {
+    if (isFreestyle && refusedShotRef.current?.sceneId === selectedSceneId) {
+      effectiveShotId = refusedShotRef.current.id;
+    } else if (isFreestyle) {
       try {
         const scene = selectedSceneId ? scenes.find((s) => s.id === selectedSceneId) : null;
         const scratchShot = await createShot(
@@ -1099,6 +961,7 @@ export function CameraDirector({ projectId }: { projectId: string }) {
         );
         if (pollGenerationRef.current !== generation) return;
         effectiveShotId = scratchShot.id;
+        refusedShotRef.current = { id: scratchShot.id, sceneId: selectedSceneId };
       } catch (e) {
         if (!isCurrent()) return;
         setError("Failed to create a shot for this video. Try selecting an existing shot.");
@@ -1110,7 +973,7 @@ export function CameraDirector({ projectId }: { projectId: string }) {
 
     // Branch: Long Take mode uses a separate generation flow
     if (longTakeMode) {
-      await handleLongTakeGenerate(effectiveShotId!, generation);
+      await handleLongTakeGenerate(effectiveShotId!, isFreestyle, generation);
       return;
     }
 
@@ -1131,7 +994,6 @@ export function CameraDirector({ projectId }: { projectId: string }) {
       camera_movement: caps.supportsCameraControl ? { preset: cameraMovement, intensity: 1.0 } : undefined,
       aspect_ratio: aspectRatio,
       extra_params: {
-        ...(mode === "ia2v" ? { enhance_prompt: enhancePrompt } : {}),
         megapixels: userMegapixels ?? RESOLUTION_OPTIONS.find((r) => r.id === resolutionQuality)?.megapixels ?? 0.4,
         ...(loras.length > 0 ? { loras } : {}),
         ...(userSteps !== null ? { steps: userSteps } : {}),
@@ -1156,108 +1018,22 @@ export function CameraDirector({ projectId }: { projectId: string }) {
         setError(resp.continuity_warning);
       }
 
-      setActiveVideoJob({
+      const job = {
         job_id: resp.job_id,
         model_id: selectedModelId,
         shot_id: effectiveShotId!,
+        prompt: prompt.trim(),
         is_freestyle: isFreestyle,
         is_long_take: false,
-      });
-
+      };
+      refusedShotRef.current = null;
+      setActiveVideoJob(projectId, job);
       if (!isCurrent()) return;
       setStatus("Generating video…");
-
-      // Sequential polling (same pattern as Long Take): the status endpoint
-      // persists the take inside the poll when it completes, so overlapping
-      // polls could double-persist during that window. The chain schedules
-      // the next poll only after the previous completes; the activeVideoJob
-      // guard stops it if generation is reset or replaced mid-flight.
-      let pollErrors = 0;
-      const pollOnce = async (): Promise<void> => {
-        if (!isCurrent()) return;
-        try {
-          const st = await checkShotVideoStatus(resp.job_id, selectedModelId);
-          if (!isCurrent()) return;
-          pollErrors = 0;
-          if (st.status === "completed" && st.video_url) {
-            if (pollRef.current) {
-              window.clearTimeout(pollRef.current);
-              pollRef.current = null;
-            }
-            setStatus("Take generated!");
-            stopElapsedTimer();
-            setGenerating(false);
-            setActiveVideoJob(null);
-
-            if (isFreestyle) {
-              // Freestyle: show result locally, don't touch storyboard
-              // Fetch the hidden shot to get the extracted last_frame_path for Continue
-              let lastFrame: string | undefined;
-              try {
-                const { fetchShots } = await import("@/lib/api");
-                const allShots = await fetchShots(projectId);
-                // Update store so library reactively shows the new video
-                useStudioStore.getState().setShots(allShots);
-                const scratchShot = allShots.find((s: any) => s.id === effectiveShotId);
-                lastFrame = scratchShot?.last_frame_path || undefined;
-              } catch (e) {
-                console.error("Failed to fetch scratch shot for last frame:", e);
-              }
-              setFreestyleResult({
-                videoUrl: st.video_url,
-                prompt: prompt.trim(),
-                lastFramePath: lastFrame,
-                shotId: effectiveShotId,
-              });
-            } else {
-              // Shot-bound: refresh shots to show the new take
-              try {
-                const { fetchShots } = await import("@/lib/api");
-                const fresh = await fetchShots(projectId);
-                useStudioStore.getState().setShots(fresh);
-              } catch (e) {
-                console.error("Failed to refetch shots:", e);
-              }
-            }
-            return;
-          } else if (st.status === "failed") {
-            if (pollRef.current) {
-              window.clearTimeout(pollRef.current);
-              pollRef.current = null;
-            }
-            setError(st.error_message || "Generation failed");
-            stopElapsedTimer();
-            setGenerating(false);
-            setActiveVideoJob(null);
-            return;
-          } else {
-            setStatus(`Status: ${st.status}...`);
-          }
-        } catch (err) {
-          if (!isCurrent()) return;
-          pollErrors++;
-          console.error("Poll error:", err);
-          if (pollErrors >= 5) {
-            if (pollRef.current) {
-              window.clearTimeout(pollRef.current);
-              pollRef.current = null;
-            }
-            setError("Lost connection to backend while polling. The video may still be generating — refresh later.");
-            stopElapsedTimer();
-            setGenerating(false);
-            setActiveVideoJob(null);
-            return;
-          }
-        }
-        // Schedule the next poll only after this one completes (no overlap).
-        if (isCurrent() && useStudioStore.getState().activeVideoJob?.job_id === resp.job_id) {
-          pollRef.current = window.setTimeout(pollOnce, 3000);
-        }
-      };
-      pollRef.current = window.setTimeout(pollOnce, 3000);
+      followVideoJob(job, generation);
     } catch (err) {
       if (!isCurrent()) return;
-      setError(err instanceof Error ? err.message : "Failed to generate");
+      setError(generationError(err, "Generate Take"));
       stopElapsedTimer();
       setGenerating(false);
     }
@@ -1282,7 +1058,7 @@ export function CameraDirector({ projectId }: { projectId: string }) {
       await selectVideoTake(projectId, selectedShot.id, takeId);
       const { fetchShots } = await import("@/lib/api");
       const fresh = await fetchShots(projectId);
-      useStudioStore.getState().setShots(fresh);
+      showFilmShots(projectId, fresh);
     } catch (err) {
       toast.error("Couldn’t switch takes", err);
     }
@@ -1293,14 +1069,14 @@ export function CameraDirector({ projectId }: { projectId: string }) {
     try {
       await deleteVideoTake(projectId, selectedShot.id, takeId);
       const fresh = await fetchShots(projectId);
-      useStudioStore.getState().setShots(fresh);
+      showFilmShots(projectId, fresh);
     } catch (err) {
       console.error("Failed to delete take:", err);
       const msg = err instanceof Error ? err.message : "Failed to delete take";
       if (err instanceof ApiError && err.status === 404) {
         setError("Shot or take not found — server may have reloaded. Refreshing shots…");
         const fresh = await fetchShots(projectId);
-        useStudioStore.getState().setShots(fresh);
+        showFilmShots(projectId, fresh);
       } else {
         setError(msg);
       }
@@ -1515,9 +1291,6 @@ export function CameraDirector({ projectId }: { projectId: string }) {
             {caps.supportsReferenceAudio && (
               <span className="px-2 py-0.5 text-[11px] rounded-full bg-studio-border/50 text-studio-muted">Ref Audio</span>
             )}
-            {caps.supportsPromptEnhance && (
-              <span className="px-2 py-0.5 text-[11px] rounded-full bg-studio-border/50 text-studio-muted">Prompt Enhance</span>
-            )}
           </div>
         </div>
 
@@ -1528,7 +1301,7 @@ export function CameraDirector({ projectId }: { projectId: string }) {
               {mode === "i2v" ? "Frames" : mode === "ia2v" ? "Image + Audio" : "References"}
             </label>
 
-            {/* IA2V mode: First Frame + Audio + Prompt Enhance toggle */}
+            {/* IA2V mode: First Frame + Audio */}
             {mode === "ia2v" && (
               <>
                 {caps.supportsFirstFrame && (
@@ -1552,19 +1325,6 @@ export function CameraDirector({ projectId }: { projectId: string }) {
                     onClear={() => setRefAudioPath(null)}
                     placeholder="Pick audio for lip-sync / dialogue…"
                   />
-                )}
-                {caps.supportsPromptEnhance && (
-                  <label className="flex items-center gap-2 pt-2 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={enhancePrompt}
-                      onChange={(e) => setEnhancePrompt(e.target.checked)}
-                      className="w-4 h-4 rounded accent-studio-accent"
-                    />
-                    <span className="text-xs text-studio-muted">
-                      Enhance prompt (LLM rewrites prompt for better LTX results)
-                    </span>
-                  </label>
                 )}
               </>
             )}
@@ -2181,7 +1941,7 @@ export function CameraDirector({ projectId }: { projectId: string }) {
         </div>
 
         {error && (
-          <div className="mt-3 p-2 bg-studio-danger/10 border border-studio-danger/30 rounded-lg text-xs text-studio-danger flex items-start gap-1.5">
+          <div role="alert" className="mt-3 p-2 bg-studio-danger/10 border border-studio-danger/30 rounded-lg text-xs text-studio-danger flex items-start gap-1.5">
             <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
             {error}
           </div>

@@ -1103,6 +1103,8 @@ def _owner_of(asset_path: str) -> Optional[str]:
     """Name the film that a served file belongs to."""
     parts = asset_path.split("/")
     owner = parts[2] if len(parts) > 3 and parts[:2] == ["", "assets"] else ""
+    if owner == "generated":  # New images of every film arrive here before they are saved to one.
+        return None
     return owner if owner and not owner.startswith(".") and (VAULT_DIR / owner).is_dir() else None
 
 

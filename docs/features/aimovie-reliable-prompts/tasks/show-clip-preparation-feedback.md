@@ -9,8 +9,8 @@ files_hint: ["frontend/src/components/camera/CameraDirector.tsx", "frontend/src/
 owner: "<TBD lead>"
 estimate: "6h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 dod: "The SCR-03 browser scenarios cover preparation refusal, retry with current inputs, film switching, and a playable partial take with its terminal reason and segment count."
 file: "docs/features/aimovie-reliable-prompts/tasks/show-clip-preparation-feedback.md"
 ---

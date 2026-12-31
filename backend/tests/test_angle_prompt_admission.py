@@ -54,6 +54,12 @@ def test_an_image_outside_the_films_has_no_look(generation, path):
     assert "Visual style" not in generation.local.prompts[0]
 
 
+def test_a_new_frame_in_the_shared_folder_uses_the_film_of_the_request(generation):
+    (generation.vault / "generated").mkdir()
+    assert angles(generation, source_image_path="/assets/generated/new.png", project_id="film").status_code == 200
+    assert all(LOOK in prompt for prompt in generation.local.prompts)
+
+
 def test_the_3d_camera_sends_no_text_and_keeps_its_result(generation, monkeypatch):
     calls = []
 

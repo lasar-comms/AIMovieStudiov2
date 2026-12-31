@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useStudioStore } from "@/lib/store";
+import { isFilmOpen, useStudioStore } from "@/lib/store";
 import {
   fetchShots, deleteShot, reorderShots, createShot,
   generateShotFrame, checkShotFrameStatus, updateShot,
   fetchScenes,
+  generationError,
   type ShotResponse,
 } from "@/lib/api";
 import { ScenePanel } from "./ScenePanel";
@@ -41,6 +42,7 @@ export function ShotComposer({ projectId }: { projectId: string }) {
       fetchShots(projectId, selectedSceneId || undefined),
       fetchScenes(projectId),
     ]);
+    if (!isFilmOpen(projectId)) return;
     setShots(shotData);
     setScenes(sceneData);
   }, [projectId, selectedSceneId, setShots, setScenes]);
@@ -155,7 +157,7 @@ export function ShotComposer({ projectId }: { projectId: string }) {
       if (recipe?.params?.megapixels != null) extraParams.megapixels = recipe.params.megapixels;
 
       const resp = await generateShotFrame(
-        shot.id, prompt, selectedStoryboardDriver,
+        projectId, shot.id, prompt, selectedStoryboardDriver,
         recipeNegative || undefined,
         recipeWidth, recipeHeight,
         recipeSeed,
@@ -166,7 +168,7 @@ export function ShotComposer({ projectId }: { projectId: string }) {
         recipe?.params?.prompt_override || undefined,
       );
       if (resp.status === "failed") {
-        regenPoll.setError(resp.error_message || "Failed to regenerate shot");
+        regenPoll.setError(`“${shot.name}”: ${resp.error_message || "Failed to regenerate shot"}`);
         setRegeneratingId(null);
         return;
       }
@@ -189,7 +191,7 @@ export function ShotComposer({ projectId }: { projectId: string }) {
         { intervalMs: 3000, jobId: resp.job_id }
       );
     } catch (err) {
-      regenPoll.setError(err instanceof Error ? err.message : "Failed to regenerate shot");
+      regenPoll.setError(`“${shot.name}”: ${generationError(err, "Regenerate frame")}`);
       setRegeneratingId(null);
     } finally {
       submissionRef.current = false;
