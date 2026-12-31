@@ -7,7 +7,7 @@
 const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { fileKind, realPath, root, wouldTrack } = require('./files.cjs');
+const { fileKind, kinds, realPath, root, wouldTrack } = require('./files.cjs');
 const { JournalError, check, folder: progressFolder, journalFile, keyPattern, read, text } = require('./journal.cjs');
 
 const notesFolder = path.join(progressFolder, 'conversations');
@@ -182,6 +182,7 @@ function whatIsOpen(lines, films = savedFilms()) {
 }
 
 const isMedia = (file) => ['image', 'video', 'sound'].includes(fileKind(file));
+const mediaTypes = [...kinds.image, ...kinds.video, ...kinds.sound];
 
 // The local spelling of a path from any shell: C:\film, /c/film in Git Bash, and /mnt/c/film in WSL.
 function localPath(file) {
@@ -364,7 +365,9 @@ function state(args) {
   return { statement: statement.type, noted: lines !== null, open: lines && whatIsOpen(lines).open };
 }
 
-module.exports = { boundary, isMedia, localPath, noteLine, readNote, readStatement, removeOldNotes, whatIsOpen };
+module.exports = {
+  boundary, isFullPath, isMedia, localPath, mediaTypes, noteLine, readNote, readStatement, removeOldNotes, storedFile, whatIsOpen,
+};
 
 if (require.main === module) {
   try {

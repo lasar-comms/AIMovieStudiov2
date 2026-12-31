@@ -116,7 +116,7 @@
         "tests/skills/media-boundary.test.cjs"
       ],
       "file": "docs/features/aimovie-thrifty-agent/tasks/06-check-viewing.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T7",

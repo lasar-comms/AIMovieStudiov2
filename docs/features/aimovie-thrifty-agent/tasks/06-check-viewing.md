@@ -9,8 +9,8 @@ files_hint: [".agents/hooks/media-boundary.cjs", "tests/skills/media-boundary.te
 owner: "neskor"
 estimate: "M"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T6 — Check viewing, searching, and external tools before they run

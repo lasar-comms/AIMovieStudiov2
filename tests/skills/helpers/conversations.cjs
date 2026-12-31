@@ -1,7 +1,9 @@
+const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { mkdir, utimes, writeFile } = require('node:fs/promises');
 const { join } = require('node:path');
+const { hookInput } = require('./hook-inputs.cjs');
 const { flowJournal, projectKey } = require('./journals.cjs');
 const { runProcess } = require('./processes.cjs');
 const { studioRepository } = require('./repository.cjs');
@@ -43,4 +45,30 @@ async function mediaStudio(t, { journals = [forest, river], ...options } = {}) {
   return { ...studio, outside, notes, note, env, state, inHook };
 }
 
-module.exports = { ago, film, forest, material, mediaStudio, noteName, river, sessionId, start, words };
+const hook = join(__dirname, '../../../.agents/hooks/media-boundary.cjs');
+
+// Sends the input of an agent program to the real hook process, as if the studio of the test were the repository.
+async function hookStudio(t, options) {
+  const studio = await mediaStudio(t, options);
+  const send = (input) => runProcess([hook], studio.env, input);
+  const act = (agent, kind, toolInput, changes) =>
+    send(hookInput(agent, kind, { cwd: studio.root, tool_input: toolInput, ...changes }));
+  const passes = async (...args) => {
+    const reply = await act(...args);
+    assert.deepEqual([reply.code, reply.stdout, reply.stderr], [0, '', ''], JSON.stringify(args));
+  };
+  const refuses = async (code, ...args) => {
+    const reply = await act(...args);
+    assert.deepEqual([reply.code, reply.stdout], [2, ''], JSON.stringify(args) + reply.stderr);
+    assert.ok(reply.stderr.startsWith(code + ': '), reply.stderr);
+    return reply.stderr;
+  };
+  const session = (agent) => hookInput(agent, 'start').session_id;
+  // What both agents have stated. The conversation begins after every file of the test was made.
+  const known = async (...lines) => {
+    for (const agent of ['claude', 'codex']) await studio.note([start(ago(-60)), ...lines], { session: session(agent) });
+  };
+  return { ...studio, send, act, passes, refuses, session, known };
+}
+
+module.exports = { ago, film, forest, hookStudio, material, mediaStudio, noteName, river, sessionId, start, words };
