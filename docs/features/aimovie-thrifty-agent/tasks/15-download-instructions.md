@@ -9,8 +9,8 @@ files_hint: [".agents/skills/aimovie-start/references/setup.md", ".agents/skills
 owner: "neskor"
 estimate: "S"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T15 — Tell the agent when to speak about a download

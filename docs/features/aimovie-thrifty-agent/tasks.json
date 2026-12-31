@@ -305,7 +305,7 @@
         "tests/skills/download-instructions.test.cjs"
       ],
       "file": "docs/features/aimovie-thrifty-agent/tasks/15-download-instructions.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T16",

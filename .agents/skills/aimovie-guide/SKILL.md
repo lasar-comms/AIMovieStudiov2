@@ -33,10 +33,12 @@ Steps 3 to 5 run once per film, and steps 6 to 9 for each scene at its own pace.
 - **Follow the next move.** After every result or refusal, read `nextMove`. Say the step in plain words, ask what `ask` calls for, and once the director agrees continue with the skill named in `skill`, in the same conversation.
 - `decide` means that the step waits for the director's own decision: show what it is about and ask. `agree` means that you propose the work and start when they agree.
 - `nextMove` is only advice. It never counts as a decision, a skip, or consent.
-- **Report a finished step.** When `finished` is not empty, say what is finished, which step is next, and what you need from the director. Then run `files find` and offer to move what it names, see [the film's files](references/progress.md#the-films-files).
+- **Report a finished step.** When `finished` is not empty, say what is finished, which step is next, and what you need from the director. Then run `files find` and offer to move what it names, see [the film's files](references/progress.md#the-films-files). If a model download is not finished or not told yet, look at it with `setup.cjs download status` and follow [its next move](../aimovie-start/references/setup.md#while-a-model-downloads).
 - **Refresh after a journal decision.** If a command returns `reviewNeeded`, run `studio.cjs review` for that film and `files find` before replying. Use the live review to report where the film moved, what comes next, and any misplaced files. The journal saved the answer already, so continue from the review without repeating that write.
 - **Answer questions at any step.** Never hold a question or a request for advice back: answer it first, then name the current step.
 - **Ask for one decision per message.** Models, approval of the plan, a skip, and consent to paid work or a download are separate questions. One answer may cover several steps to skip, if you named each of them.
+- **Work on while a model downloads.** Only work that needs the model waits, and a download is no reason to go past an unfinished step. Say nothing about a download unless it has news or the director asks.
+- **Stop when nothing else is left.** When only work that waits for a download remains, say once what waits, how much is left to download, and that the director can return and ask to continue. Then stop and do not look again. The download goes on.
 - **Never leave a dead end.** When something is held back, say where the film is, what is missing, and what the director can do now: do the missing step or skip it.
 - Silence is not a decision. If the director says “not now”, stop there. The next session starts from this step.
 
@@ -52,9 +54,10 @@ Steps 3 to 5 run once per film, and steps 6 to 9 for each scene at its own pace.
 1. Run `studio.cjs films`. With no film, offer to create the first one. With several that fit, show their names and creation dates and ask which one is meant.
 2. Run `review --project P`, or pass `{"key":"KEY"}` for a journal without a studio project. Run `files find`.
 3. Say the film's name, where it is, what is missing, and the next move. Mention `lost` results, whose step is open again (a deleted scene can be made again or left out with `leave-out`), and later work in `recheck` or `sceneRecheck`. Show the storyboards and takes in `found` and ask about them once.
-4. If the studio is silent, give `lastPosition` with its date. No work starts from it.
-5. With `project_gone`, say that the scenes and media are gone but the film folder is still there, and offer `project` with the `key`. With `started_earlier`, [sort out the film](references/flow.md#a-film-started-earlier).
-6. If a journal belongs to the current studio project, use `link-project` after the director confirms the match. If it belongs to a different film, use `other-film`.
+4. Run `setup.cjs download status`. If there is a download, say in one sentence whether it is running or stopped, and that it finished only if `news` says so. Follow [its next move](../aimovie-start/references/setup.md#while-a-model-downloads).
+5. If the studio is silent, give `lastPosition` with its date. No work starts from it.
+6. With `project_gone`, say that the scenes and media are gone but the film folder is still there, and offer `project` with the `key`. With `started_earlier`, [sort out the film](references/flow.md#a-film-started-earlier).
+7. If a journal belongs to the current studio project, use `link-project` after the director confirms the match. If it belongs to a different film, use `other-film`.
 
 ## Save or revise a plan
 

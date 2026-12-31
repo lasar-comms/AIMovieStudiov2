@@ -81,6 +81,8 @@ Say in plain words what is missing and what the director can do now, then repeat
 | `scene.has_references` | The scene does use references. Name and link them |
 | `project.unknown_result` | It is not known whether the project was created. Look at `films` before trying again |
 
+When work waits for a model with `model.not_installed`, `download` says how it stands: say how much is left and offer other work that can be done now. Only the director may choose another model, and a download is no reason to go past an unfinished step.
+
 Codes about models are in [models and configuration](references/api.md#models-and-configuration), and those about unfinished scenes in the [export workflow](references/editor.md#export).
 
 ## Storyboard frames and clips

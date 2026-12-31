@@ -7,7 +7,7 @@
 | Situation | Commands |
 | --- | --- |
 | First launch | `setup.cjs status`, open the studio, `setup.cjs check`, `films`, `project` |
-| Later launch | `setup.cjs status`, `films`, `review`, `files find` |
+| Later launch | `setup.cjs status`, `films`, `review`, `files find`, `setup.cjs download status` |
 | New film | `project` with `{"name":"Night Forest","description":"A fox crosses a river at night"}` |
 | Idea and plan | `approve-idea`, `models`, `draft`, `approve` |
 | A scene needs no references | The director confirms it: `no-references` |
@@ -17,7 +17,11 @@
 | New scene in an approved plan | `create_scene`, `draft`, `approve`, and `match` if the name did not match |
 | Main model fails | `draft` with another model, `approve`, then the same work again |
 | First sound, or work the main model cannot do | The director chooses, `model`, then the same command again |
-| Starter model is missing | `setup.cjs download list --model image` or `video`, consent, `setup.cjs download start` |
+| Starter model is missing | `setup.cjs download list --model image` or `video`, the director agrees, `setup.cjs consent`, `setup.cjs download start`, then other work |
+| Second starter model while the first downloads | `setup.cjs download list --model video`, the director agrees, `setup.cjs consent`, `setup.cjs download start`. It follows the first by itself |
+| Download broke off | `setup.cjs download status`, then as `next` says `setup.cjs download start`, or a question and `download resume` or `download give-up` |
+| The director wants the second model first | `setup.cjs download stop`, then `download give-up` with the ID of the first |
+| The director returns to a given-up download | `setup.cjs download status`, then `download resume` with its ID from `givenUp` |
 | Finished film | `export check`, settle or leave out scenes, `accept-losses` if needed, `export film` |
 | Project was deleted | `review` with the `key`, then `project` with the `key` |
 
