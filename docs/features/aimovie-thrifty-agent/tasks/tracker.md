@@ -8,7 +8,7 @@
 
 | # | Task | Layer | Owner | Estimate | Blocked by | Status | Step |
 |---|---|---|---|---|---|---|---|
-| [T1](./01-real-hook-input.md) | Record what Claude Code and Codex really send to a hook | tests | neskor | M | — | todo | — |
+| [T1](./01-real-hook-input.md) | Record what Claude Code and Codex really send to a hook | tests | neskor | M | — | done | COMMIT |
 | [T2](./02-command-reader.md) | Move the reading of shell commands into a shared module | infra | neskor | S | — | todo | — |
 | [T3](./03-saved-elsewhere.md) | Remember the files a film saves outside its folder | infra | neskor | M | — | todo | — |
 | [T4](./04-media-statements.md) | State the current film and provided material | app | neskor | M | T3 | todo | — |

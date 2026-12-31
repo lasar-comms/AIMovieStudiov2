@@ -234,12 +234,12 @@ The agent program starts it. An agent never does. It reads one JSON object from 
 
 | Actions that start it | Claude Code | Codex |
 |---|---|---|
-| Viewing a file | `Read` | `view_image`, if the prototype shows that Codex passes it to hooks |
+| Viewing a file | `Read` | `view_image` |
 | Searching | `Glob`, `Grep` | through the shell |
 | Shell | `Bash`, `PowerShell` | `Bash` |
 | External tools | `mcp__*` | `mcp__*` |
 
-Other actions never start it. The names are confirmed by the prototype that the spec requires before `sdd:tasks`.
+Other actions never start it. The names were recorded in Claude Code, and in Codex taken from its documentation and source code ([hook-inputs.md](../hook-inputs.md)).
 
 ### Answers
 

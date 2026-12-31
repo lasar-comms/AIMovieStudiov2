@@ -532,7 +532,7 @@ ADR files live under `docs/features/aimovie-thrifty-agent/adr/`.
 
 | Risk / debt | Severity | Mitigation | Owner |
 |---|---|---|---|
-| Open question of the spec: which ways of opening media can the check see in each agent? | Open question | Resolve before `sdd:tasks`; record the real input of Claude Code and Codex with a prototype. Look at `view_image` in Codex, and at whether subagents and resumed conversations keep the `session_id` in Claude Code. What an agent does not show stays with the instructions | neskor |
+| Codex may show less to the check than its documentation and source code say, because its input was not recorded ([hook-inputs.md](./hook-inputs.md)) | Medium | The live run T17 tries Codex. What an agent does not show stays with the instructions | neskor |
 | The agent forgets to state a film or material, and allowed media is refused | Medium | The refusal names the command. Opening a film includes the statement | neskor |
 | The agent states material that the director did not name | Medium | The check cannot prove it. The statement with the quoted words stays visible in the conversation (spec §6.1) | neskor |
 | Moving the command reader breaks the gateway hook | Medium | Its existing tests must pass unchanged before the new hook uses the module | neskor |

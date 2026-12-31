@@ -9,8 +9,8 @@ files_hint: ["tests/skills/helpers/hook-inputs.cjs", "tests/skills/hook-inputs.t
 owner: "neskor"
 estimate: "M"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T1 — Record what Claude Code and Codex really send to a hook

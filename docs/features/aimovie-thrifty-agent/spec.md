@@ -217,4 +217,4 @@ What counts for the check:
 ## 8. Open questions
 
 - [ ] How does the check learn which film is current and which material the director provided? Default now: the agent states both before opening a file, and the statement stays visible in the conversation. — owner: neskor, due: during sdd:design
-- [ ] Which ways of opening media can the check see in each agent? Default now: treat Claude Code and Codex as different, prove each with a prototype, and leave to the instructions what an agent does not show to the check. — owner: neskor, due: before sdd:tasks
+- [x] Which ways of opening media can the check see in each agent? Answered on 2026-12-31 in [hook-inputs.md](./hook-inputs.md): in Claude Code viewing, searching, the shell, and external tools, also in subagents, all recorded. In Codex the shell, external tools, and `view_image`, by its documentation and source code. The live check of Codex is part of task T17. — owner: neskor
