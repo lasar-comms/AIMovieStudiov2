@@ -9,8 +9,8 @@ files_hint: [".claude/settings.json", ".codex/hooks.json", "AGENTS.md", "tests/s
 owner: "neskor"
 estimate: "M"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T8 — Turn the media check on and prove its limits
@@ -137,3 +137,12 @@ No DB changes.
 - [ ] Codex is checked live in T17, after the owner's review
 - [ ] every hard rule quoted above still holds
 - [ ] the whole suite passes, `node --test "tests/skills/*.test.cjs"`. The repository has no lint or vet command for these scripts
+
+## Live check
+
+Claude Code 2.1.358 with the project's own settings, in a temporary copy of the repository, 2026-12-31:
+
+- The start of the conversation was noted.
+- `Read` of `docs/screenshot.png`, the studio's own file, went ahead.
+- `Read` of a picture outside the repository was refused with `media.outside_boundary`. The agent quoted the reason and did not try another way.
+- `media.cjs material --path FOLDER --words "..."` answered `noted: true`, and `Read` of a picture in that folder then went ahead.

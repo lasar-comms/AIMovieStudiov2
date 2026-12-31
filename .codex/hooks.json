@@ -11,6 +11,29 @@
             "statusMessage": "Checking the studio gateway"
           }
         ]
+      },
+      {
+        "matcher": "^(Bash|view_image|mcp__.*)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"require(require('node:child_process').execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim() + '/.agents/hooks/media-boundary.cjs')\"",
+            "timeout": 10,
+            "statusMessage": "Checking which media is open"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"require(require('node:child_process').execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim() + '/.agents/hooks/media-boundary.cjs')\"",
+            "timeout": 10,
+            "statusMessage": "Checking which media is open"
+          }
+        ]
       }
     ]
   }

@@ -159,7 +159,7 @@
         "tests/skills/media-boundary-limits.test.cjs"
       ],
       "file": "docs/features/aimovie-thrifty-agent/tasks/08-turn-on-check.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T9",
