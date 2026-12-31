@@ -24,6 +24,6 @@
 | [T14](./14-waiting-work.md) | Say how much is left when work waits for a model | ports | neskor | S | T11 | done | COMMIT |
 | [T15](./15-download-instructions.md) | Tell the agent when to speak about a download | docs | neskor | S | T13, T14 | done | COMMIT |
 | [T16](./16-media-instructions.md) | Tell the agent which media it may use | docs | neskor | S | T7 | done | COMMIT |
-| [T17](./17-live-run.md) | Try it live with two downloads and two agents | tests | neskor | M | T8, T15, T16 | todo | — |
+| [T17](./17-live-run.md) | Try it live with two downloads and two agents | tests | neskor | M | T8, T15, T16 | blocked | GATE |
 
 **Total:** 17 tasks. Estimates are sizes, S or M, and none is larger than one working day of a person.

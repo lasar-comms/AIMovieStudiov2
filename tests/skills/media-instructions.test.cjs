@@ -29,6 +29,8 @@ test('AC-10: missing material is asked for, and nothing is searched unasked', ()
 
 test('AC-11: a file that only a text names stays closed until the director points to it', () => {
   says(guide, /screenplay/, /pasted/, /file name/, /own words/, /`media\.cjs material`/);
+  // An agent may read only the section with the commands, so the rule stands there too.
+  says(progress, /screenplay/, /pasted/, /own words/, /ask/, /never/i);
 });
 
 test('AC-14: provided material is stated as an action of its own, with every value written out', () => {

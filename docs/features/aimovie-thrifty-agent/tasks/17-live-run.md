@@ -9,8 +9,8 @@ files_hint: ["docs/features/aimovie-thrifty-agent/live-run.md"]
 owner: "neskor"
 estimate: "M"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "blocked"
+step: "GATE"
 ---
 
 # T17 — Try it live with two downloads and two agents
@@ -131,3 +131,7 @@ Internal — no API surface.
 - [ ] the whole suite passes: `node --test "tests/skills/*.test.cjs"`
 - [ ] every hard rule quoted above still holds
 - [ ] the whole suite passes, `node --test "tests/skills/*.test.cjs"`. The repository has no lint or vet command for these scripts
+
+## Blocked
+
+The owner is needed for the two real downloads, the review of the hooks in Codex, and the conversations there. What was tried without the owner is in [live-run.md](../live-run.md).
