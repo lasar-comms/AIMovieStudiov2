@@ -1,0 +1,42 @@
+# Release paths — reliable prompts
+
+The admissions below compose the request. The driver rows identify the last text inputs visible at submission. A release fixture must observe both boundaries together and verify the final provider payload or ComfyUI graph. Fixture IDs below identify planned evidence. Release qualification remains pending.
+
+## Admissions
+
+| Path and mode | Current prompt writers | Disposition | Admission fixture |
+|---|---|---|---|
+| POST `/api/shots/frame`, new or regenerated, with or without references | Storyboard or CLI supplies shot instructions. `routes_shots.generate_frame` adds scene, recipe, composition and continuity guidance and picks the establishing or subsequent edit workflow. | Prepare per request, then apply the selected image driver fixture. | FRAME-NEW, FRAME-REGEN, FRAME-ESTABLISH |
+| POST `/api/shots/variation` | Source frame parameters and requested variation prompt, with the original image used as a reference. | Prepare the new request with the current approval. Test supported image-edit drivers. | FRAME-VARIATION |
+| POST `/api/shots/angles`, `qwen_multiangle` | Route adds per-angle wording and the `<sks>` control token to the base prompt. ComfyUI injects the result into `qwen_multiangle`. | Prepare every angle before any submission. Assert the control token survives independently of translated text. | ANGLE-BATCH |
+| POST `/api/shots/angles`, `3d_camera` | `ComfyCameraDriver.generate_angles` builds a depth/camera graph using a source image and numeric camera presets. | A textless transformation. Verify the submitted graph and preserve its camera controls. | ANGLE-DEPTH |
+| POST `/api/shots/video` | Shot action, scene continuity, negative instructions and camera preset. Video driver can add motion text or switch workflow. | Prepare T2V, I2V, FLF2V, IA2V and R2V where the selected model supports them. | CLIP-NEW, CLIP-REGEN |
+| POST `/api/shots/retake` | Multipart action instructions and controls in `routes_shots`, followed by the selected driver's video assembly. | Prepare the separate retake request using its own film and current look. | CLIP-RETAKE |
+| POST `/api/shots/long-take` and GET `/api/shots/long-take/status/{job_id}` | Admission combines global instructions with continuity and each destination keyframe prompt. Initial or subsequent status requests submit segments. Status can also build and submit a keyframe prompt with Flux 2 or the Qwen Image fallback. | Prepare and freeze all segments and prompt-only keyframes before starting. Test repeated/concurrent polls, later-unit refusal, look changes and resolved image bindings. | TAKE-FIRST, TAKE-LATER, TAKE-KEYFRAME-FLUX, TAKE-KEYFRAME-QWEN |
+| POST `/api/generate/image` | Generic query supplies positive/negative text; image driver can choose a reference workflow or change fields. | Prepare for the selected image model. Cover standalone and film-bound use. | GENERIC-IMAGE |
+| POST `/api/render/video` | Generic query supplies positive/negative text and optional first, last and video references. Video driver adds model-specific behavior. | Prepare for the selected video model. Cover standalone and film-bound use. | GENERIC-VIDEO |
+| POST `/api/generate/asset-sheet` and `/api/generate/character-sheet` | Dedicated `character_sheet` workflow has built-in positive/negative defaults. Other eligible drivers use ordinary image submission. | Asset production, outside the frame and clip API contract. Check the dedicated and fallback boundaries when verifying scope. | ASSET-SHEET, ASSET-SHEET-FALLBACK |
+| POST `/api/generate/turnaround-sheet` | Dedicated `character_turnaround_view` workflow submits per-view instructions constructed from a description, custom prompt, template and negative defaults. | Asset production, outside the frame and clip API contract. Check the child graphs when verifying scope. | ASSET-TURNAROUND |
+| POST `/api/generate/analyze-character` | `qwen_vl_caption` consumes an image and produces text. | Analysis, outside frame and clip generation. | EXCLUDE-CAPTION |
+| POST `/api/generate/previs/render`, timeline render, video cleanup, take selection, asset save, download and export | Existing picture, video, camera state or geometry. | Textless or bookkeeping. Confirm no generation prompt is sent. Standard image, clip and render status endpoints read existing jobs. Long-take status is the exception listed above. | EXCLUDE-TRANSFORMS |
+
+## Driver and workflow boundaries
+
+Eligible admission cases combine with the following fixtures. Use the registry to enumerate accepted IDs and the workflow selector to enumerate the variants for each ID.
+
+| Driver and selectable variants | Final text slots and writers | Boundary fixture |
+|---|---|---|
+| Fal image `fal_nano_banana`, `fal_krea`, `fal_flux_dev`, `fal_flux_pro`, `fal_flux_2` | SDK arguments `prompt` and optional `negative_prompt`. Late `extra_params` merge can override fields. | FAL-IMAGE, every accepted model ID with credentials stubbed |
+| Replicate image `replicate_metaai`, `replicate_flux_schnell`, `replicate_flux_dev`, `replicate_sd_xl` | SDK prediction input `prompt` and optional `negative_prompt`. Check the late `extra_params` merge. | REPLICATE-IMAGE, every accepted model ID with credentials stubbed |
+| Fal video `fal_seedance`, `fal_seedance_2`, `fal_seedance_2_5`, `fal_minimax_h3` | SDK arguments `prompt` and optional `negative_prompt`. Check `extra_params`, per-model frame and camera options and final mode-specific payload. | FAL-VIDEO, all accepted model IDs and supported modes |
+| ComfyUI `qwen_image` and alias `comfy_image` | `CLIPTextEncode.inputs.text` positive and negative. | COMFY-QWEN, capture the graph posted to `/prompt` |
+| ComfyUI `z_image`, `flux2`, `krea2` | `CLIPTextEncode.inputs.text` for Z-Image and Flux 2. `Krea2ImageNode.inputs.prompt` for Krea 2. The bundled graphs lack negative slots. | COMFY-Z, COMFY-FLUX, COMFY-KREA |
+| ComfyUI `qwen_image_edit`, `qwen_image_edit_establishing`, `qwen_multiangle` | `TextEncodeQwenImageEditPlus.inputs.prompt` positive and negative. The dependencies and extra parameters determine the reference and workflow selection. | COMFY-QWEN-EDIT, COMFY-QWEN-ESTABLISH, COMFY-QWEN-ANGLE |
+| ComfyUI `flux2_kontext` | Positive and negative `CLIPTextEncode.inputs.text` and the existing reference binding. | COMFY-FLUX-KONTEXT |
+| ComfyUI `ltx_video_2_3` basic and `ltx_video_2_3_flf2v` | `CLIPTextEncode.inputs.text` positive and negative; late camera movement augmentation before injection. | COMFY-LTX-BASE, COMFY-LTX-FLF |
+| ComfyUI `ltx_video_2_3_ia2v` | Positive `PrimitiveStringMultiline.inputs.value` passes through a switch into CLIP. `TextGenerateLTX2Prompt` can rewrite it. The bundled switch defaults to true and its title, `Boolean (Enable Prompt Enhance)`, differs from the driver's `Prompt Enhance` match. Negative `CLIPTextEncode.inputs.text`. | COMFY-LTX-IA2V-OFF, COMFY-LTX-IA2V-ON; capture the encoder-facing text in each mode. The enhanced path is unqualified until verified. |
+| ComfyUI `minimax_h3` T2V/I2V and `minimax_h3_r2v` | `MiniMaxH3ImageToVideo.inputs.prompt` for base; `PrimitiveStringMultiline.inputs.value` feeds `MiniMaxH3ReferenceToVideo.inputs.prompt` for R2V. The ComfyUI integration submits through the MiniMax node; establish execution destination from configuration and verify the submitted prompt. | COMFY-H3-BASE, COMFY-H3-R2V |
+| ComfyUI `wan_video` | Registry exposes the model. No bundled `wan_video` graph was found. When supplied, inspect actual CLIP/T5 text slots and any custom rewrites. | COMFY-WAN-MISSING, COMFY-WAN-INSTALLED; advertised path remains unqualified until its installed graph is verified. |
+| Registered custom workflow, image or video | Stored graph selects encoders, text primitives, fixed wording, placeholders and possible dynamic prompt rewrites. | COMFY-CUSTOM-IMAGE, COMFY-CUSTOM-VIDEO; qualify actual graph variants, including fixed negative text. Opaque text-producing nodes block qualification. |
+
+Release fixtures should cover source text in multiple languages, names and literal text, conflicting visual instructions, missing look and preparation errors. Verify zero dispatch on refusal. Record UI and CLI evidence for retries and progress, switching between films and approvals arriving during pending work.

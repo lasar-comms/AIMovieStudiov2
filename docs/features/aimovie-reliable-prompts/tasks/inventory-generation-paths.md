@@ -9,8 +9,8 @@ files_hint: ["docs/features/aimovie-reliable-prompts/release-paths.md"]
 owner: "<TBD lead>"
 estimate: "4h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 dod: "The coverage matrix check maps every enabled frame and clip entry point, provider, workflow variant and text slot to a disposition and a model-boundary fixture."
 file: "docs/features/aimovie-reliable-prompts/tasks/inventory-generation-paths.md"
 ---
